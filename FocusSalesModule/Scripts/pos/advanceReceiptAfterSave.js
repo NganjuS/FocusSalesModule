@@ -497,7 +497,7 @@ function updateBeforeSave(response) {
     setupSweetAlert();
     resetUI();
     ++requestId;
-    Focus8WAPI.getFieldValue("getEditDocumentDetails", ["", "DocNo"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, requestId);
+    Focus8WAPI.getFieldValue("getEditDocumentDetails", ["", "DocNo", "DocumentTagId"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, requestId);
 }
 function updateAfterSave() {
     //++requestId;
@@ -550,7 +550,7 @@ function getEditDocumentDetails(response) {
     headerDataEdit.SessionId = response.data[0].SessionId;
     headerDataEdit.Vtype = response.data[0].iVoucherType;
     headerDataEdit.DocNo = response.data[1].FieldValue;
-    headerDataEdit.DocumentTagId = "";
+    headerDataEdit.DocumentTagId = response.data[2].FieldValue;
 
     validRows = response.data[0].RowsInfo.iValidRows
     for (i = 0; i < validRows; i++) {

@@ -258,16 +258,6 @@ namespace FocusSalesModule.Controllers
                 }
 
 
-
-                //if(!String.IsNullOrEmpty(advance.DocumentTagId))
-                //{
-
-                //    string qry = $"update  fpl_OnlinePayments set IsAllocatedToSale = 0  where TransactionReference in (select ReferenceNo from fsm_TemporaryAdvancePayments where DocumentTagId= '{advance.DocumentTagId}')";
-                //    DbCtx<Int32>.ExecuteNonQry(advance.CompanyId, qry);
-
-
-                //}
-
                 //Check if document is deleted
                 int docCount = DbCtx<Int32>.GetScalar(advance.CompanyId, AdvanceReceiptQueries.AdvanceReceiptExistsQry(advance.DocNo, advance.Vtype));
                 Logger.writeLog($"Document is deleted : {docCount}");
@@ -284,7 +274,9 @@ namespace FocusSalesModule.Controllers
                         
                         
                     }
-                       
+
+                    DbCtx<Int32>.ExecuteNonQry(aftersaveadvance.AdvanceReceipt.CompanyId, $"delete fsm_TemporaryPayments where DocumentTagId = '{aftersaveadvance.AdvanceReceipt.DocumentTagId}'");
+
                 }
                 else
                 {
@@ -329,28 +321,7 @@ namespace FocusSalesModule.Controllers
                 foreach(var line in salesrtndata.DocItemLines)
                 {
                     //Find if all schemes items exist
-                    //if(line.LinkedItem == 0 && !String.IsNullOrEmpty(line.SchemeDocNo))
-                    //{
-                    //    List<Int32> freeItems = salesrtndata.DocItemLines.Where(x => x.LinkedItem == line.Item).Select(x => x.Item).ToList();
-
-                    //    List<SchemeItemLine> schemeItems = DbCtx<SchemeItemLine>.GetObjList(salesrtndata.CompanyId, SalesReturnQueries.GetSchemeItems(salesrtndata.POSDocNo, line.Item));
-
-                    //    foreach(var sch in schemeItems)
-                    //    {
-                    //        if(!freeItems.Contains(sch.ItemId))
-                    //        {
-                    //            throw new Exception($"Free Item '{sch.Item}' is missing in the sales return lines !!!");
-                    //        }
-                    //    }
-                    //}
-
-                    //if (line.LinkedItem != 0)
-                    //{
-                    //    if(!salesrtndata.DocItemLines.Any(x => x.Item == line.LinkedItem))
-                    //    {
-                    //        throw new Exception($"Free item is missing its main item cannot continue !!!");
-                    //    }
-                    //}
+                   
                     //Validate that that the POS / Set Checkout has been done and RMA is not returned in another sales return
                     foreach (var rma in line.RMA)
                     {
@@ -464,24 +435,7 @@ namespace FocusSalesModule.Controllers
             return resp;
         }
 
-        //[HttpGet]
-        //[Route("deladvancepayment")]
-        //public HashData<String> DelAdvancePayment(int compid, int vtype, string docno)
-        //{
-        //    HashData<String> resp = new HashData<String>();
-        //    try
-        //    {
-
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        Logger.writeLog(ex.Message);
-        //        Logger.writeLog(ex.StackTrace);
-        //        resp.result = -1;
-        //        resp.message = ex.Message;
-        //    }
-        //    return resp;
-        //}
+       
         // For Editing copy the original details
         [HttpPost]
         [Route("savetempadvancepayment")]
@@ -494,21 +448,26 @@ namespace FocusSalesModule.Controllers
                 //Check if reference is used in another transaction
                 if (advanceBeforeSave.DocLines != null)
                 {
-                    string refFilterList = String.Join(",", advanceBeforeSave.DocLines.Select(r => $"'{r.ReferenceNo}'"));
+                    //string refFilterList = String.Join(",", advanceBeforeSave.DocLines.Select(r => $"'{r.ReferenceNo}'"));
                     //Check if payment reference if used in another transaction
-                    //string rt = $"select count(Id) from vwPaymentTxns where  TransactionReference in ({refFilterList}) and TxnDocNo is not null and  TxnDocNo <> ''  and TxnDocNo <> '{advanceBeforeSave.DocNo}' ";
-                    ///int count = DbCtx<Int32>.GetScalar(advanceBeforeSave.CompanyId, rt);
-                    int count  = PaymentValidation.UpdatePaymentStatus(advanceBeforeSave.CompanyId, advanceBeforeSave.Vtype, advanceBeforeSave.DocNo, refFilterList); 
-
-                    Logger.writeLog($"In Pos Validation, Checking if transaction is consumed, Result: {count}");
-       
-
-                    if (count == 0)
+                    const int WAIT_IN_SECS = 90;
+                    foreach (var pay in advanceBeforeSave.DocLines)
                     {
-                        resp.result = -1;
-                        resp.message = "One or more of the payment references have been used in another transaction. Please check and try again.";
-                        return resp;
+                        int txncount = DbCtx<Int32>.GetScalar(advanceBeforeSave.CompanyId, $"select 1 from fsm_TemporaryPayments where PaymentType = 3  and   Reference = '{pay.ReferenceNo}' and DocumentTagId <> '{advanceBeforeSave.DocumentTagId}') and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS}  union select 1 from fsm_TemporaryAdvancePayments where Reference = '{pay.ReferenceNo}' and DocumentTagId <> '{advanceBeforeSave.DocumentTagId}') and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS} ");
+                        if (txncount > 0)
+                            throw new Exception("Reference already utilised in another voucher");
                     }
+
+
+                    //Logger.writeLog($"In Pos Validation, Checking if transaction is consumed, Result: {count}");
+
+
+                    //if (count == 0)
+                    //{
+                    //    resp.result = -1;
+                    //    resp.message = "One or more of the payment references have been used in another transaction. Please check and try again.";
+                    //    return resp;
+                    //}
                 }
 
                 int docCount = DbCtx<Int32>.GetScalar(advanceBeforeSave.CompanyId, AdvanceReceiptQueries.AdvanceReceiptExistsQry(advanceBeforeSave.DocNo, advanceBeforeSave.Vtype));
@@ -863,7 +822,7 @@ namespace FocusSalesModule.Controllers
 
                     string updateQry = qry.Trim().Length > 0 ? $"update tCore_HeaderData{vtype}_0 set PaymentPosted = '1', {qry} where iheaderid = (select top 1 iheaderid from tcore_header_0 where sVoucherNo = '{docno}' and ivouchertype ={vtype})  " : "";
 
-                    string setpaymentisdone = $"update fsm_TemporaryPayments set IsValidated = 1  where DocumentTagId = '{docIdentifier}' ";
+                   // string setpaymentisdone = $"update fsm_TemporaryPayments set IsValidated = 1  where DocumentTagId = '{docIdentifier}' ";
 
                     foreach(var linePay in paymentList)
                     {
@@ -872,17 +831,17 @@ namespace FocusSalesModule.Controllers
 
                     }
 
-                    //string updateWemaBankQry = $"update fpl_WemaBankTxns set IsAllocatedToSale = 1, TxnDocNo='{docno}', Vtype={vtype} where transactionId in (select  Reference from fsm_TemporaryPayments where PaymentType = 3 and DocumentTagId = '{docIdentifier}')";
-                    //Update  DbCtx<Int32>.ExecuteNonQry(compid, setpaymentisdone);
 
-                    DbCtx<Int32>.ExecuteNonQry(compid, setpaymentisdone);
+                   
                     foreach (var tableObj in PaymentTbleDef)
                     {
                         string updatePayments = $"update {tableObj.Key} set IsAllocatedToSale = 1,IsConfirmed = 1, TxnDocNo='{docno}', Vtype={vtype} where {tableObj.Value} in (select  Reference from fsm_TemporaryPayments where PaymentType = 3 and DocumentTagId = '{docIdentifier}')";
                         DbCtx<Int32>.ExecuteNonQry(compid, updatePayments);
+
+                        
                     }
-                       
-                  
+                    DbCtx<Int32>.ExecuteNonQry(compid, $"delete fsm_TemporaryPayments where DocumentTagId = '{docIdentifier}'");
+
 
                     if (updateQry.Trim().Length > 0)
                     {

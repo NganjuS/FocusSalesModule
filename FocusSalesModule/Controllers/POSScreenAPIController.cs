@@ -190,18 +190,15 @@ namespace FocusSalesModule.Controllers
                         if (settlement.TypeSelect == (Int32)AppDefaults.PaymentTypes.Integration && settlement.PayList.Count > 0)
                         {
                             // Logger.writeLog(JsonConvert.SerializeObject(settlement.PayList));
-                            string refFilterList = String.Join(",", settlement.PayList.Select(r => $"'{r.Reference}'"));
-
-                            int count  = PaymentValidation.UpdatePaymentStatus(beforeSaveDto.CompId, beforeSaveDto.Vtype, beforeSaveDto.DocNo, refFilterList);  
-
-                            Logger.writeLog($"In Pos Validation, Checking if transaction is consumed, Result: {count}");
-                           // Logger.writeLog(refCheckQry);
-                            if (count == 0)
+                            const int WAIT_IN_SECS = 90;
+                            foreach(var pay in settlement.PayList)
                             {
-                                resp.result = -1;
-                                resp.message = "One or more of the payment references have been used in another transaction. Please check and try again.";
-                                return resp;
+                                int txncount = DbCtx<Int32>.GetScalar(beforeSaveDto.CompId, $"select 1 from fsm_TemporaryPayments where PaymentType = 3  and   Reference = '{pay.Reference}' and DocumentTagId <> '{beforeSaveDto.DocumentTagId}') and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS}  union select 1 from fsm_TemporaryAdvancePayments where Reference = '{pay.Reference}' and DocumentTagId <> '{beforeSaveDto.DocumentTagId}') and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS} ");
+                                if (txncount > 0)
+                                    throw new Exception("Reference already utilised in another voucher");
                             }
+                           
+
                         }
                        
                     }
@@ -212,7 +209,13 @@ namespace FocusSalesModule.Controllers
                 //Validate if two transactions are not being processed at the same time for the same document
                 Logger.writeLog("Processing POS transactions ...");
 
-                //Find if payment has been utilised
+                //Find if payment has been utilised/
+                //Clear previous temp payments for this document
+                if(!String.IsNullOrEmpty(beforeSaveDto.DocumentTagId))
+                {
+                    DbCtx<Int32>.ExecuteNonQry(beforeSaveDto.CompId, $"delete from fsm_TemporaryPayments where DocumentTagId = '{beforeSaveDto.DocumentTagId}' ");
+                }
+
                 string docIdentifier = PaymentManager.PreProcessPayment(beforeSaveDto);
                 PaymentValidation.ValidateAllPayments(beforeSaveDto, docIdentifier);
                 //Set allocated to sale

@@ -154,7 +154,7 @@ namespace FocusSalesModule.Manager
                 
                 ValidateDiscounts(beforeSaveDto.CompId, beforeSaveDto.DocDate, settlement);
 
-                //ValidateOnlinePayments(beforeSaveDto.CompId, settlement);
+                ValidateOnlinePayments(beforeSaveDto.CompId, settlement);
 
                 ValidateCreditNotes(beforeSaveDto.CompId, docTagId, settlement);
 

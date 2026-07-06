@@ -454,7 +454,7 @@ function isRequestProcessed(iRequestId) {
 function updateAuth(response) {
 
     ++requestId;
-    Focus8WAPI.getFieldValue("getDocumentDetails", ["", "DocNo"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, requestId);
+    Focus8WAPI.getFieldValue("getDocumentDetails", ["", "DocNo", "CreditSales" ], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, requestId);
 }
 
 function getDocumentDetails(response) {
@@ -469,6 +469,11 @@ function getDocumentDetails(response) {
     let sessionId = response.data[0].SessionId;
     let vtype = response.data[0].iVoucherType;
     let docNo = response.data[1].FieldValue;
+    let creditSales = response.data[1].FieldValue;
+    if (creditSales) {
+
+        Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
+    }
     updateDocStatus(companyId, sessionId, vtype, docNo);
 }
 async function updateDocStatus(companyId, sessionId, vtype, docNo) {

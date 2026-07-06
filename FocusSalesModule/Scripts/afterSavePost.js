@@ -453,7 +453,7 @@ function isRequestProcessed(iRequestId) {
 
 function updatePayment(response) {
     ++requestId;
-    Focus8WAPI.getFieldValue("getDocumentDetails", ["", "DocNo", "DocumentTagId"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, requestId);
+    Focus8WAPI.getFieldValue("getDocumentDetails", ["", "DocNo", "DocumentTagId", "CreditSales" ], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, requestId);
 }
 function getDocumentDetails(response) {
     if (isRequestProcessed(response.iRequestId)) {
@@ -467,8 +467,8 @@ function getDocumentDetails(response) {
     let docIdentifier = response.data[2].FieldValue;
 
     if (docIdentifier.trim().length == 0) {
-        alert("Document payment details are invalid !!");
-        Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
+        //alert("Document payment details are invalid !!");
+        Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
         return;
     }
 

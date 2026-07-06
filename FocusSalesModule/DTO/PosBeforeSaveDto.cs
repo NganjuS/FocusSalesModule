@@ -18,7 +18,8 @@ namespace FocusSalesModule.DTO
         public int CostCenterId { get; set; }
         public int CustomerId { get; set; }
         public int MemberId { get; set; }
-        public decimal Amount { get; set; }
+        public bool IsCreditSale { get; set; }
+        public string DocumentTagId { get; set; }
         public string UniqueId
         {
             get

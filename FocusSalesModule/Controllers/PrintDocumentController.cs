@@ -30,8 +30,8 @@ namespace FocusSalesModule.Controllers
                 throw new Exception("Not allowed to print.");
 
             int printCount = DbCtx<Int32>.GetScalar(compid, $"select iPrintCount from tCore_Header_0 where sVoucherNo = '{docno}' and  iVoucherType = {vtype}");
-            if (printCount > 0)
-                throw new Exception("Max print count already utilised !!! ");
+            //if (printCount > 0)
+            //    throw new Exception("Max print count already utilised !!! ");
             int saleLayoutId = Convert.ToInt32(WebConfigurationManager.AppSettings["SaleLayoutId"].ToString());
             Hashtable reportParams = new Hashtable();
             HashDataFocus req = new HashDataFocus();

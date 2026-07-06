@@ -53,7 +53,7 @@ function openPOS(response) {
     console.log("postRequestId", postRequestId);
     console.log("Request Obj", postRequestsProcessed);
     ++postRequestId;
-    Focus8WAPI.getFieldValue("getDocumentAmount", ["", "DocNo", "Date", "Outlet", "Cost Center", "CustomerAC", "Member"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, postRequestId);
+    Focus8WAPI.getFieldValue("getDocumentAmount", ["", "DocNo", "Date", "Outlet", "Cost Center", "CustomerAC", "Member", "Employee", "CreditSales", "DocumentTagId"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, postRequestId);
 
     ++postRequestId
     Focus8WAPI.setBodyFieldValue("setGrandTotal", ["GRAND TOTAL"], [100], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, -1, postRequestId);
@@ -84,6 +84,9 @@ function getDocumentAmount(response) {
     paymentHeaderObj.CostCenterId = response.data[4].FieldValue;
     paymentHeaderObj.CustomerId = response.data[5].FieldValue;
     paymentHeaderObj.MemberId = response.data[6].FieldValue;
+    paymentHeaderObj.EmployeeId = response.data[7].FieldValue;
+    paymentHeaderObj.IsCreditSale = response.data[8].FieldValue;
+    paymentHeaderObj.DocumentTagId = response.data[9].FieldValue;
 
     if (paymentHeaderObj.CustomerId == 0) {
         alert("Select customer to continue !!!!");
@@ -108,6 +111,12 @@ function getDocumentAmount(response) {
     }
     if (paymentHeaderObj.MemberId == 0) {
         alert("Select member to continue !!!!");
+        isProcessing = false;
+        Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
+        return;
+    }
+    if (paymentHeaderObj.EmployeeId == 0) {
+        alert("Select employee to continue !!!!");
         isProcessing = false;
         Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
         return;
@@ -211,14 +220,20 @@ async function getGrandTotal(response) {
     let buyNowPayLater = validateDecimal(response.data[4].OutputValue);
 
     let finalTotal = grossAmt - discAmt + additionalCharges - additionalDisc - buyNowPayLater;
+    if (paymentHeaderObj.IsCreditSale) {
 
-    if (finalTotal <= 0) {
-
-        alert("Total amount is less or equal zero,cannot proceed!!!");
         isProcessing = false;
         Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
         return;
     }
+    if (finalTotal <= 0) {
+
+        alert("The sale will proceed with zero net amount");
+        isProcessing = false;
+        Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
+        return;
+    }
+   
     try {
 
         let isReversed = await checkIfReversed(paymentHeaderObj.CompId, paymentHeaderObj.DocNo);

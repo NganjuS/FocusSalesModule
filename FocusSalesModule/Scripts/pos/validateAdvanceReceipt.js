@@ -45,7 +45,7 @@ function openPOS(response) {
     console.log("postRequestId", postRequestId);
     console.log("Request Obj", postRequestsProcessed);
     ++postRequestId;
-    Focus8WAPI.getFieldValue("getDocumentAmount", ["", "DocNo", "Date",  "Cost Center",  "Member", "Outlet"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, postRequestId);
+    Focus8WAPI.getFieldValue("getDocumentAmount", ["", "DocNo", "Date", "Cost Center", "Member", "Outlet", "DocumentTagId"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, postRequestId);
 
     
     
@@ -69,6 +69,7 @@ function getDocumentAmount(response) {
     paymentHeaderObj.CostCenterId = response.data[3].FieldValue;
     paymentHeaderObj.MemberId = response.data[4].FieldValue;
     paymentHeaderObj.OutletId = response.data[5].FieldValue;
+    paymentHeaderObj.DocumentTagId = response.data[6].FieldValue;
 
 
     if (paymentHeaderObj.OutletId == 0) {
@@ -164,9 +165,9 @@ function setDocumentDetails(paymentList) {
     let rowNo = 0;
     for (let i = 0; i < paymentList.length; i++) {
 
-        console.log("Checking type",paymentList[i].TypeSelect)
+       // console.log("Checking type",paymentList[i].TypeSelect)
         if (paymentList[i].TypeSelect == paymentTypes.Cash) {
-            console.log("Cash found !!", paymentList[i].TypeSelect)
+           // console.log("Cash found !!", paymentList[i].TypeSelect)
             if (validateDecimal(paymentList[i].Amount) > 0) {
 
                 ++postRequestId
@@ -183,15 +184,15 @@ function setDocumentDetails(paymentList) {
 
                     ++postRequestId
                     ++rowNo;
-                    console.log("Setting row value !!!")
-                    console.log(curPayObjList[j]);
+                    //console.log("Setting row value !!!")
+                    //console.log(curPayObjList[j]);
                     Focus8WAPI.setBodyFieldValue("afterAdvanceLineAdded", ["Payment Type", "Account", "Amount", "ReferenceNo"], [paymentList[i].iMasterId, curPayObjList[j].AccountId, curPayObjList[j].Amount, curPayObjList[j].Reference], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, rowNo, postRequestId);
                 }
             }
         }
         else {
 
-            console.log("Other payment types !!", paymentList[i].TypeSelect)
+            //console.log("Other payment types !!", paymentList[i].TypeSelect)
 
                 let curPayObjList = paymentList[i].PayList;
                 for (let j = 0; j < curPayObjList.length; j++) {
@@ -200,8 +201,8 @@ function setDocumentDetails(paymentList) {
 
                         ++postRequestId
                         ++rowNo;
-                        console.log("Setting row value !!!")
-                        console.log(curPayObjList[j]);
+                        //console.log("Setting row value !!!")
+                        //console.log(curPayObjList[j]);
                         Focus8WAPI.setBodyFieldValue("afterAdvanceLineAdded", ["Payment Type", "Account", "Amount", "ReferenceNo"], [paymentList[i].iMasterId, getAccountId(paymentList[i]), curPayObjList[j].Amount, curPayObjList[j].Reference], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, rowNo, postRequestId);
                     }
                 }
