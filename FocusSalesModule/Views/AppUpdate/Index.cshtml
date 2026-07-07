@@ -1,0 +1,117 @@
+﻿
+@{
+    Layout = null;
+}
+@using System.Data;
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Update Database</title>
+    <link type="text/css" rel="stylesheet" href="~/Content/bootstrap.min.css" />
+    <style>
+        body {
+            background-color: #f5f5f5;
+            padding: 30px;
+        }
+
+        .dashboard-panel {
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+            .dashboard-panel:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 8px 12px rgba(0,0,0,0.15);
+            }
+
+        .panel-heading {
+            font-size: 16px;
+            font-weight: bold;
+            background-color: #337ab7 !important;
+            color: #fff !important;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
+        }
+
+        .panel-body {
+            font-size: 14px;
+            color: #333;
+            min-height: 100px;
+            text-align: center;
+            padding-top: 30px;
+        }
+    </style>
+</head>
+<body x-data="updateVatModule">
+    <div class="container">
+        <hr style="color: #337ab7;" />
+        <div class="row">
+            <div class="col-sm-8">
+                <h4>Run database update</h4>
+            </div>
+            <div class="col-sm-4">
+               
+
+              
+            </div>
+        </div>
+        <div class="row">
+
+            <div class="col-sm-12">
+                <button class="btn btn-primary" type="button" disabled :hidden="!isDisabled">
+                    <span class="spinner-grow spinner-grow-sm" role="status" aria-hidden="true"></span>
+                    <span class="visually-hidden">Loading...</span>
+                </button>
+
+                <input type="hidden" id="compid" value="@ViewBag.compid" x-ref="compid" />
+                <button type="button" class="btn btn-primary" x-on:click="updateModule" :disabled="isDisabled">Update Database</button>
+            </div>
+
+        </div>
+        <hr style="color: #337ab7;" />
+
+
+    </div>
+
+    <script src="~/Scripts/FClient.js"></script>
+    <script src="~/Scripts/jquery-3.4.1.min.js"></script>
+    <script src="~/Scripts/bootstrap.bundle.min.js"></script>
+    <script>
+        function updateVatModule() {
+
+            return {
+                init() {
+                    this.compid = this.$refs.compid.value;
+                },
+                compid: 0,
+                isDisabled: false,
+                updateModule() {
+                    this.isDisabled = true;
+                    let url = `/focussalesmodule/api/updates/updateapp/?compid=${this.compid}`;
+                    fetch(url).then(async response => {
+                        if (!response.ok) {
+                            const errorText = await response.text();
+                            throw new Error(errorText);
+                        }
+                        return response.json();
+                    }).then(data => {
+
+                        alert(data.message);
+                        this.isDisabled = false;
+
+                    }).catch(error => {
+                        console.log(error);
+                        this.isDisabled = false;
+                        // toastr.error(error);
+                    });
+                }
+            }
+        }
+    </script>
+
+
+    <script src="~/Scripts/alpine.min.js"></script>
+
+</body>
+</html>

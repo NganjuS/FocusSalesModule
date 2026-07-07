@@ -117,7 +117,7 @@ namespace FocusSalesModule.Controllers
                
                 //Find if payment has been utilised
 
-                PaymentValidation.ValidateAllPayments(beforeSaveDto, beforeSaveDto.DocNo);
+                PaymentValidation.ValidateAllPayments(beforeSaveDto);
                 PaymentValidation.SetOnlineTransactionStatusAsUsed(beforeSaveDto);
 
                 resp.result = 1;
@@ -453,21 +453,23 @@ namespace FocusSalesModule.Controllers
                     const int WAIT_IN_SECS = 90;
                     foreach (var pay in advanceBeforeSave.DocLines)
                     {
-                        int txncount = DbCtx<Int32>.GetScalar(advanceBeforeSave.CompanyId, $"select 1 from fsm_TemporaryPayments where PaymentType = 3  and   Reference = '{pay.ReferenceNo}' and DocumentTagId <> '{advanceBeforeSave.DocumentTagId}') and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS}  union select 1 from fsm_TemporaryAdvancePayments where Reference = '{pay.ReferenceNo}' and DocumentTagId <> '{advanceBeforeSave.DocumentTagId}') and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS} ");
+
+
+
+                        int txncount = DbCtx<Int32>.GetScalar(advanceBeforeSave.CompanyId, $"select 1 from fsm_TemporaryPayments where PaymentType = 3  and   Reference = '{pay.ReferenceNo}' and DocumentTagId <> '{advanceBeforeSave.DocumentTagId}' and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS}  union select 1 from fsm_TemporaryAdvancePayments where ReferenceNo = '{pay.ReferenceNo}' and DocumentTagId <> '{advanceBeforeSave.DocumentTagId}' and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS} ");
                         if (txncount > 0)
                             throw new Exception("Reference already utilised in another voucher");
+
+                        string qry = $"select IsAllocatedToSale from vwPaymentTxns  where  TransactionReference = '{pay.ReferenceNo}' ";
+                        bool isUsed = DbCtx<bool>.GetScalar(advanceBeforeSave.CompanyId, qry);
+                        Logger.writeLog($"Online payment reference {pay.ReferenceNo} has IsAllocatedToSale status: {isUsed}");
+                        Logger.writeLog(qry);
+
+                        if (isUsed)
+                            throw new Exception($"Payment reference {pay.ReferenceNo} has already been utilised for another sale, please check and try again !!");
+
                     }
-
-
-                    //Logger.writeLog($"In Pos Validation, Checking if transaction is consumed, Result: {count}");
-
-
-                    //if (count == 0)
-                    //{
-                    //    resp.result = -1;
-                    //    resp.message = "One or more of the payment references have been used in another transaction. Please check and try again.";
-                    //    return resp;
-                    //}
+               
                 }
 
                 int docCount = DbCtx<Int32>.GetScalar(advanceBeforeSave.CompanyId, AdvanceReceiptQueries.AdvanceReceiptExistsQry(advanceBeforeSave.DocNo, advanceBeforeSave.Vtype));

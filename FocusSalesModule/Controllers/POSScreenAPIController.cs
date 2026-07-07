@@ -21,6 +21,7 @@ using System.Runtime.Remoting.Messaging;
 using System.Runtime.Remoting.Metadata.W3cXsd2001;
 using System.Web.Configuration;
 using System.Web.Http;
+using System.Windows.Forms;
 using System.Xml.Linq;
 using static FocusSalesModule.Config.AppDefaults;
 using static FocusSalesModule.Helpers.AppUtilities;
@@ -181,7 +182,7 @@ namespace FocusSalesModule.Controllers
                     resp.message = "All outlet accounts have not been set, cannot proceed !!";
                     return resp;
                 }
-                
+                const int WAIT_IN_SECS = 90;
                 if (beforeSaveDto.BillSettlement != null)
                 {
                     foreach(var settlement in beforeSaveDto.BillSettlement)
@@ -190,17 +191,35 @@ namespace FocusSalesModule.Controllers
                         if (settlement.TypeSelect == (Int32)AppDefaults.PaymentTypes.Integration && settlement.PayList.Count > 0)
                         {
                             // Logger.writeLog(JsonConvert.SerializeObject(settlement.PayList));
-                            const int WAIT_IN_SECS = 90;
+                           
                             foreach(var pay in settlement.PayList)
                             {
-                                int txncount = DbCtx<Int32>.GetScalar(beforeSaveDto.CompId, $"select 1 from fsm_TemporaryPayments where PaymentType = 3  and   Reference = '{pay.Reference}' and DocumentTagId <> '{beforeSaveDto.DocumentTagId}') and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS}  union select 1 from fsm_TemporaryAdvancePayments where Reference = '{pay.Reference}' and DocumentTagId <> '{beforeSaveDto.DocumentTagId}') and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS} ");
+                                int txncount = DbCtx<Int32>.GetScalar(beforeSaveDto.CompId, $"select 1 from fsm_TemporaryPayments where PaymentType = 3  and   Reference = '{pay.Reference}' and DocumentTagId <> '{beforeSaveDto.DocumentTagId}' and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS}  union select 1 from fsm_TemporaryAdvancePayments where ReferenceNo = '{pay.Reference}' and DocumentTagId <> '{beforeSaveDto.DocumentTagId}' and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS} ");
                                 if (txncount > 0)
                                     throw new Exception("Reference already utilised in another voucher");
                             }
                            
 
                         }
-                       
+                        if (settlement.TypeSelect == (Int32)AppDefaults.PaymentTypes.CreditNote && settlement.PayList.Count > 0)
+                        {
+                            foreach (var pay in settlement.PayList)
+                            {
+
+                                decimal pendingamt = DbCtx<decimal>.GetScalar(beforeSaveDto.CompId, $"select sum(amount) from fsm_TemporaryPayments where PaymentType = 5  and   Reference = '{pay.Reference}' and DocumentTagId <> '{beforeSaveDto.DocumentTagId}' and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS}   ");
+
+                                GenericPayment dbpayment = DbCtx<GenericPayment>.GetObj(beforeSaveDto.CompId, SalesReturnQueries.GetSalesReturnStatusQry(pay.Reference));
+
+                                if ((pendingamt + pay.Amount + dbpayment.PostedAmt) > dbpayment.FullAmt)
+                                {
+                                    throw new Exception($"Credit note {pay.Reference} has no available balance, cannot be used for payment !!");
+                                }
+                            }
+                                
+
+                        }
+
+
                     }
                   
 
@@ -216,8 +235,9 @@ namespace FocusSalesModule.Controllers
                     DbCtx<Int32>.ExecuteNonQry(beforeSaveDto.CompId, $"delete from fsm_TemporaryPayments where DocumentTagId = '{beforeSaveDto.DocumentTagId}' ");
                 }
 
+                
+                PaymentValidation.ValidateAllPayments(beforeSaveDto);
                 string docIdentifier = PaymentManager.PreProcessPayment(beforeSaveDto);
-                PaymentValidation.ValidateAllPayments(beforeSaveDto, docIdentifier);
                 //Set allocated to sale
                 //PaymentValidation.SetOnlineTransactionStatusAsUsed(beforeSaveDto);
 

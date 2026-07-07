@@ -147,7 +147,7 @@ namespace FocusSalesModule.Manager
 
             }
         }
-        public static void ValidateAllPayments(PosBeforeSaveDto beforeSaveDto, string docTagId)
+        public static void ValidateAllPayments(PosBeforeSaveDto beforeSaveDto)
         {
             foreach (var settlement in beforeSaveDto.BillSettlement)
             {
@@ -156,9 +156,9 @@ namespace FocusSalesModule.Manager
 
                 ValidateOnlinePayments(beforeSaveDto.CompId, settlement);
 
-                ValidateCreditNotes(beforeSaveDto.CompId, docTagId, settlement);
+                ValidateCreditNotes(beforeSaveDto.CompId,  settlement);
 
-                ValidateAdvancePayments(beforeSaveDto.CompId, docTagId, settlement);
+                ValidateAdvancePayments(beforeSaveDto.CompId,  settlement);
 
             }
         }
@@ -200,7 +200,7 @@ namespace FocusSalesModule.Manager
             }
 
         }
-        public static void ValidateCreditNotes(int compid, string docNo,BillSettlement settlement)
+        public static void ValidateCreditNotes(int compid,BillSettlement settlement)
         {
             if (settlement.TypeSelect == (Int32)PaymentTypes.CreditNote)
             {
@@ -216,18 +216,18 @@ namespace FocusSalesModule.Manager
                         {
                             throw new Exception($"Credit note {curpayment.Reference} does not exist or has not been posted yet, please check and try again !!");
                         }
-                        SaveTempPayment(compid, docNo, curpayment, dbpayment);
-                        //if ((pay.Amount + payment.PostedAmt) > payment.FullAmt)
-                        //{
-                        //    throw new Exception($"Credit note {pay.Reference} has no available balance, cannot be used for payment !!");
-                        //}
+                       
+                        if ((curpayment.Amount + dbpayment.PostedAmt) > dbpayment.FullAmt)
+                        {
+                            throw new Exception($"Credit note {curpayment.Reference} has no available balance, cannot be used for payment !!");
+                        }
 
                     }
                 }
 
             }
         }
-        public static void ValidateAdvancePayments(int compid, string docNo,BillSettlement settlement)
+        public static void ValidateAdvancePayments(int compid,BillSettlement settlement)
         {
 
             if (settlement.TypeSelect == (Int32)PaymentTypes.AdvanceReceipt)
@@ -241,11 +241,12 @@ namespace FocusSalesModule.Manager
                         {
                             throw new Exception($"Advanced receipt {curpayment.Reference} does not exist or has not been posted yet, please check and try again !!");
                         }
-                        SaveTempPayment(compid, docNo, curpayment, dbpayment);
-                        //if ((pay.Amount + payment.PostedAmt) > payment.FullAmt)
-                        //{
-                        //    throw new Exception($"Advanced receipt {pay.Reference} has no available balance, cannot be used for payment !!");
-                        //}
+
+
+                        if ((curpayment.Amount + dbpayment.PostedAmt) > dbpayment.FullAmt)
+                        {
+                            throw new Exception($"Advanced receipt {curpayment.Reference} has no available balance, cannot be used for payment !!");
+                        }
                     }
                 }
             }

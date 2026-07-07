@@ -336,6 +336,7 @@
     <Compile Include="Areas\HelpPage\XmlDocumentationProvider.cs" />
     <Compile Include="Config\AppDefaults.cs" />
     <Compile Include="Config\AppValidation.cs" />
+    <Compile Include="Controllers\AppUpdateController.cs" />
     <Compile Include="Controllers\DiscountVoucherController.cs" />
     <Compile Include="Controllers\ExternalPaymentsAPIController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
@@ -450,6 +451,7 @@
     <Content Include="Content\waitMe.min.css" />
     <Content Include="favicon.ico" />
     <Content Include="Global.asax" />
+    <Content Include="README.txt" />
     <Content Include="Scripts\addtoorder.js" />
     <Content Include="Scripts\afterSavePost.js" />
     <Content Include="Scripts\alpine.min.js" />
@@ -549,6 +551,7 @@
     <Content Include="Views\PreOrderSales\ItemSets.cshtml" />
     <Content Include="Views\PosSettings\Index.cshtml" />
     <Content Include="Views\SchemeItem\Index.cshtml" />
+    <Content Include="Views\AppUpdate\Index.cshtml" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="App_Data\" />
