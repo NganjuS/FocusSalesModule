@@ -219,7 +219,23 @@ namespace FocusSalesModule.Controllers
 
                         }
 
+                        if (settlement.TypeSelect == (Int32)AppDefaults.PaymentTypes.AdvanceReceipt && settlement.PayList.Count > 0)
+                        {
+                            foreach (var pay in settlement.PayList)
+                            {
 
+                                decimal pendingamt = DbCtx<decimal>.GetScalar(beforeSaveDto.CompId, $"select sum(amount) from fsm_TemporaryPayments where PaymentType = 6  and   Reference = '{pay.Reference}' and DocumentTagId <> '{beforeSaveDto.DocumentTagId}' and DATEDIFF(SECOND, CreatedOn, GETDATE()) <= {WAIT_IN_SECS}   ");
+
+                                GenericPayment dbpayment = DbCtx<GenericPayment>.GetObj(beforeSaveDto.CompId, AdvanceReceiptQueries.GetAdvanceReceiptTxnQry(pay.Reference));
+
+                                if ((pendingamt + pay.Amount + dbpayment.PostedAmt) > dbpayment.FullAmt)
+                                {
+                                    throw new Exception($"Advance payment {pay.Reference} has no available balance, cannot be used for payment !!");
+                                }
+                            }
+
+
+                        }
                     }
                   
 
