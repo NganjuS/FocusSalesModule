@@ -172,7 +172,7 @@ function setDocumentDetails(paymentList) {
 
                 ++postRequestId
                 ++rowNo;
-                Focus8WAPI.setBodyFieldValue("afterAdvanceLineAdded", ["Payment Type", "Account", "Amount", "ReferenceNo"], [paymentList[i].iMasterId, paymentList[i].AccountId , paymentList[i].Amount, paymentList[i].Reference], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, rowNo, postRequestId);
+                Focus8WAPI.setBodyFieldValue("afterAdvanceLineAdded", ["Payment Type", "Account", "Amount", "ReferenceNo"], [paymentList[i].iMasterId, getAccountId(paymentList[i]) , paymentList[i].Amount, paymentList[i].Reference], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, rowNo, postRequestId);
             }
         }
         else if (paymentList[i].TypeSelect == paymentTypes.Integration) {

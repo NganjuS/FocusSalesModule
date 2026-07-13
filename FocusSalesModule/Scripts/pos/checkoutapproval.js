@@ -469,17 +469,19 @@ function getDocumentDetails(response) {
     let sessionId = response.data[0].SessionId;
     let vtype = response.data[0].iVoucherType;
     let docNo = response.data[1].FieldValue;
-    let creditSales = response.data[1].FieldValue;
-    if (creditSales) {
+    let creditSales = response.data[2].FieldValue;
+    //if (creditSales) {
 
-        Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
-    }
-    updateDocStatus(companyId, sessionId, vtype, docNo);
+    //    Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
+    //}
+    updateDocStatus(companyId, sessionId, vtype, docNo, creditSales);
 }
-async function updateDocStatus(companyId, sessionId, vtype, docNo) {
+async function updateDocStatus(companyId, sessionId, vtype, docNo, creditSales) {
 
-    var response = await fetch(`/focussalesmodule/api/salespayments/updatereceiptstatus/?compid=${companyId}&sessionid=${sessionId}&vtype=${vtype}&docno=${docNo}`);
+    var response = await fetch(`/focussalesmodule/api/salespayments/updatereceiptstatus/?compid=${companyId}&sessionid=${sessionId}&vtype=${vtype}&docno=${docNo}&iscreditsales=${creditSales}`);
+
     var dataObj = await response.json();
+    console.log(dataObj);
     if (dataObj.result != 1) {
 
         alert(dataObj.message);

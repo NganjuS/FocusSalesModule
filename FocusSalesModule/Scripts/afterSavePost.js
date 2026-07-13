@@ -465,10 +465,12 @@ function getDocumentDetails(response) {
     let vtype = response.data[0].iVoucherType;
     let docNo = response.data[1].FieldValue;
     let docIdentifier = response.data[2].FieldValue;
+    let isCreditSales = response.data[3].FieldValue;
 
     if (docIdentifier.trim().length == 0) {
         //alert("Document payment details are invalid !!");
         Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
+        setupPrintJs(compId, sessionId, docNo, vtype);
         return;
     }
 

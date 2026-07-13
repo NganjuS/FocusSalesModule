@@ -220,12 +220,12 @@ async function getGrandTotal(response) {
     let buyNowPayLater = validateDecimal(response.data[4].OutputValue);
 
     let finalTotal = grossAmt - discAmt + additionalCharges - additionalDisc - buyNowPayLater;
-    if (paymentHeaderObj.IsCreditSale) {
+    //if (paymentHeaderObj.IsCreditSale) {
 
-        isProcessing = false;
-        Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
-        return;
-    }
+    //    isProcessing = false;
+    //    Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
+    //    return;
+    //}
     if (finalTotal <= 0) {
 
         alert("The sale will proceed with zero net amount");
@@ -240,8 +240,8 @@ async function getGrandTotal(response) {
 
         if (isReversed.result == 1) {
 
-            console.log("Opening sales popup");
-            let mainUrl = `${posBaseUrl}/posscreen/openposbeforesave/?compid=${paymentHeaderObj.CompId}&vtype=${paymentHeaderObj.Vtype}&outletid=${paymentHeaderObj.OutletId}&memberid=${paymentHeaderObj.MemberId}&sessionid=${paymentHeaderObj.SessionId}&docno=${paymentHeaderObj.DocNo}&amount=${finalTotal}`
+            //console.log("Opening sales popup");
+            let mainUrl = `${posBaseUrl}/posscreen/openposbeforesave/?compid=${paymentHeaderObj.CompId}&vtype=${paymentHeaderObj.Vtype}&outletid=${paymentHeaderObj.OutletId}&memberid=${paymentHeaderObj.MemberId}&sessionid=${paymentHeaderObj.SessionId}&docno=${paymentHeaderObj.DocNo}&iscreditsale=${paymentHeaderObj.IsCreditSale}&amount=${finalTotal}`
 
             discountVoucherList = [];
             Focus8WAPI.openPopup(mainUrl);

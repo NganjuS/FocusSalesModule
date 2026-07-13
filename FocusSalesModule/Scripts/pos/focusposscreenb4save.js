@@ -6,7 +6,8 @@ function posSystem() {
             isDisabled: false,
             docno: "",
             vtype : 0,
-            outletid : 0,
+            outletid: 0,
+            iscreditsale: false,
             paymentModes: [],
             totalInvoiceAmt: 0,
             totalPaid : 0,
@@ -45,6 +46,7 @@ function posSystem() {
                 this.memberid = this.$refs.memberid.value;
                 this.docno = this.$refs.docno.value;
                 this.vtype = this.$refs.vtype.value;
+                this.iscreditsale = this.$refs.iscreditsale.value;
                 this.totalInvoiceAmt = this.getAmount(this.$refs.netamt.value);
                 this.outstandingAmt = this.getAmount(this.$refs.netamt.value);
                 Focus8WAPI.awakeSession();
@@ -65,7 +67,23 @@ function posSystem() {
             saveTxn() {
 
                 let totalPayment = this.getOustandingAmt();
-                if (totalPayment != this.totalInvoiceAmt) {
+                if (this.iscreditsale && totalPayment > this.totalInvoiceAmt) {
+
+                    this.showAlertMessage("Credit sale received amount cannot be more than the sale amount !!", "warning");
+                    return;
+                }
+                //If not value is entered for credit sale, then we can allow to save the transaction as credit sale
+                if (this.iscreditsale && totalPayment == 0) {
+                    let data = {};
+                    data.docIdentifier = "";
+                    data.fieldData = {};
+                    window.parent.setDocumentIdentifier(data);
+
+                    window.parent.onPosClosePopupContinue();
+
+                }
+
+                if (!this.iscreditsale && totalPayment != this.totalInvoiceAmt) {
                     this.showAlertMessage("Paid amount should be equal to sale amount !!", "warning");
                     return;
                 }
@@ -74,13 +92,16 @@ function posSystem() {
                 let mainUrl = `${posBaseUrl}api/sales/savetemppayment/?compid=${this.compid}&vtype=${this.vtype}&sessionid=${this.sessionid}`;
                 //Filter payment types
                 let postPaymentObject = [...this.paymentModes];
+                
 
                 for (let i = 0; i < postPaymentObject.length; i++) {
 
                     postPaymentObject[i].PayList = postPaymentObject[i].PayList.filter(obj => obj.IsSelected == true);
+                    
                 }
+                
 
-                console.log(postPaymentObject);
+                //console.log(postPaymentObject);
                 window.parent.paymentHeaderObj.BillSettlement = postPaymentObject;
 
                 let self = this;

@@ -636,12 +636,18 @@ namespace FocusSalesModule.Controllers
         }
         [HttpGet]
         [Route("updatereceiptstatus")]
-        public HashData<string> UpdateReceiptStatus(int compid, string sessionid, int vtype, string docno )
+        public HashData<string> UpdateReceiptStatus(int compid, string sessionid, int vtype, string docno, bool iscreditsales = false)
         {
             HashData<string> resp = new HashData<string>();
             try
             {
                 string rcptdocno = DbCtx<string>.GetScalar(compid, $"select h.svoucherno from tCore_Header_0 h join tCore_HeaderData4100_0 he on he.iHeaderId = h.iHeaderId where he.POSDocNo = '{docno.Trim()}'");
+                if(String.IsNullOrEmpty(rcptdocno))
+                {
+                    resp.result = -1;
+                    resp.message = "Receipt document not found, but document is approved !!";
+                    return resp;
+                }
 
                 string baseUrl = WebConfigurationManager.AppSettings["Server_API_IP"];
 

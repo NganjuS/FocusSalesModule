@@ -39,7 +39,7 @@ namespace FocusSalesModule.Controllers
 
             return View();
         }
-        public ActionResult OpenPOSBeforeSave(int compid, int vtype, int outletid, int memberid, string sessionid, string docno, decimal amount)
+        public ActionResult OpenPOSBeforeSave(int compid, int vtype, int outletid, int memberid, string sessionid, string docno,bool iscreditsale, decimal amount)
         {
 
             ViewBag.compid = compid;
@@ -49,6 +49,7 @@ namespace FocusSalesModule.Controllers
             ViewBag.vtype = vtype;
             ViewBag.docno = docno;
             ViewBag.netamt = amount;
+            ViewBag.iscreditsale = iscreditsale;
 
             return View();
         }
