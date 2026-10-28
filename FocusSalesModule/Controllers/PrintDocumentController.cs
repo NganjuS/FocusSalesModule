@@ -52,10 +52,9 @@ namespace FocusSalesModule.Controllers
             
             HashDataFocus resp = APIManager.postData(req, sessionid, printurl);
             byte[] pdfBytes = Array.Empty<byte>();
-            if (resp.result == 1)
-            {
-
-                
+            if (resp.result != 1)
+                throw new Exception("Error when print document: "+resp.message);
+            
 
                 DbCtx<Int32>.ExecuteNonQry(compid, $"update tCore_Header_0 set iPrintCount={printCount + 1}  where sVoucherNo = '{docno}' and  iVoucherType = {vtype}");
 
@@ -66,7 +65,7 @@ namespace FocusSalesModule.Controllers
                 return File(filePath, contentType, fileName);
 
 
-            }
+            
             var stream = new MemoryStream(pdfBytes);
             stream.Position = 0;
             Response.Buffer = false;

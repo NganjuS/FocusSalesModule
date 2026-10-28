@@ -3,6 +3,7 @@ using FocusSalesModule.Data;
 using FocusSalesModule.DTO;
 using FocusSalesModule.Helpers;
 using FocusSalesModule.Models;
+using FocusSalesModule.Queries;
 using Newtonsoft.Json;
 using System;
 using System.Collections;
@@ -47,19 +48,32 @@ namespace FocusSalesModule.Screens
         {
             return DbCtx<int>.GetObj(compid, $"select iVoucherType from cCore_Vouchers_0 where sName = '{screenName}'");
         }
-        public static Hashtable BuildReceiptHeader(Hashtable docheader, bool isApproved)
+        public static Hashtable BuildReceiptHeader(int compid,Hashtable docheader, bool isApproved)
         {
             var flags = new Hashtable();
             flags["Suspended"] = !isApproved;
+             Int32.TryParse(docheader["HeaderId"].ToString(), out int headerId);
+            if (headerId == 0)
+                throw new Exception("Unable to retrieve the checkout document  !!");
+
+            CheckoutDTO checkout = GetCheckoutDTO(compid, headerId);
+
+            if (checkout == null)
+                throw new Exception("Unable to retrieve the checkout document  !!");
+
             return new Hashtable()
             {
-                { "Account__Id" , docheader["CustomerAC__Id"].ToString()},
-                { "Cost Center__Id" , docheader["Cost Center__Id"].ToString()},
-                { "Outlet__Id" , docheader["Outlet__Id"].ToString()},
-                { "Member__Id" , docheader["Member__Id"].ToString()},
+                { "Account__Id" , checkout.CustomerId},
+                { "Cost Center__Id" , checkout.CostCenterId},
+                { "Outlet__Id" , checkout.OutletId},
+                { "Member__Id" , checkout.MemberId},
                 { "POSDocNo" , docheader["DocNo"].ToString()},
                 { "Flags" , flags }
             };
+        }
+        public static CheckoutDTO GetCheckoutDTO(int compid ,int headerid)
+        {
+            return DbCtx<CheckoutDTO>.GetObj(compid , TxnQueries.GetCheckoutQry(headerid));
         }
         public static List<Hashtable> BuildReceiptLines(List<Hashtable> datalist, List<BillSettlement> billSettlements)
         {

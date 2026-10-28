@@ -53,7 +53,7 @@ function openPOS(response) {
     console.log("postRequestId", postRequestId);
     console.log("Request Obj", postRequestsProcessed);
     ++postRequestId;
-    Focus8WAPI.getFieldValue("getDocumentAmount", ["", "DocNo", "Date", "Outlet", "Cost Center", "CustomerAC", "Member", "Employee", "CreditSales", "DocumentTagId"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, postRequestId);
+    Focus8WAPI.getFieldValue("getDocumentAmount", ["", "DocNo", "Date", "Outlet", "Cost Center", "CustomerAC", "Member", "Employee", "CreditSales", "DocumentTagId", "Detailed Notes", "CreditNarration"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, postRequestId);
 
     ++postRequestId
     Focus8WAPI.setBodyFieldValue("setGrandTotal", ["GRAND TOTAL"], [100], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, -1, postRequestId);
@@ -85,8 +85,10 @@ function getDocumentAmount(response) {
     paymentHeaderObj.CustomerId = response.data[5].FieldValue;
     paymentHeaderObj.MemberId = response.data[6].FieldValue;
     paymentHeaderObj.EmployeeId = response.data[7].FieldValue;
-    paymentHeaderObj.IsCreditSale = response.data[8].FieldValue;
+    paymentHeaderObj.IsCreditSale = response.data[8].FieldValue;    
     paymentHeaderObj.DocumentTagId = response.data[9].FieldValue;
+    paymentHeaderObj.ReasonforParking = response.data[10].FieldValue;
+    paymentHeaderObj.CreditNarration = response.data[11].FieldValue;
 
     if (paymentHeaderObj.CustomerId == 0) {
         alert("Select customer to continue !!!!");
@@ -121,14 +123,46 @@ function getDocumentAmount(response) {
         Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
         return;
     }
-  
+
+    if (paymentHeaderObj.IsCreditSale && paymentHeaderObj.CreditNarration.trim().length == 0) {
+
+        alert("Credit Narration is required !!!!");
+        isProcessing = false;
+        Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
+        return;
+
+    }
+
     if (postValidRows == 0) {
-        
+
         alert("Enter products to continue !!!!");
         isProcessing = false;
         Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
         return;
     }
+  
+    ++postRequestId;
+    
+    Focus8WAPI.getBodyFieldValue("getFooterData", ["Additional Charges"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, -1, postRequestId);
+
+}
+function getFooterData(response) {
+
+    if (isPostRequestProcessed(response.iRequestId)) {
+        return;
+    }
+    postRequestsProcessed.push(response.iRequestId);
+
+    paymentHeaderObj.ParkingChrgs = parseFloat(response.data[0].FieldValue);
+    if (paymentHeaderObj.ParkingChrgs > 0 && paymentHeaderObj.ReasonforParking == 0)
+       {
+            alert("Select reason for parking to continue !!!!");
+            isProcessing = false;
+            Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
+            return;
+        }
+
+    
 
     for (i = 0; i < postValidRows; i++) {
 
@@ -137,7 +171,6 @@ function getDocumentAmount(response) {
         //problem area
 
     }
-
 }
 function getDocPostData(response) {
 

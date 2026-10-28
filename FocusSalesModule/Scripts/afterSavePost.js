@@ -498,6 +498,7 @@ async function updateSavedData(compId, sessionId, docNo,vtype ,docIdentifier) {
             return;
         }
         else {
+
             Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
         }
         alert(dataObj.message);

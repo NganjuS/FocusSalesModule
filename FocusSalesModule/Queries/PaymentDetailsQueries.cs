@@ -35,7 +35,12 @@ namespace FocusSalesModule.Queries
         }
         public static string GetManualSearchPayment(int outletid, int paymentType,string reference)
         {
-            return $"select dta.*, trm1.Account  AccountId from vwPaymentTxns dta join mCore_terminalmachines trm on trm.sCode = dta.TerminalSerial  join muCore_terminalmachines trm1 on trm.iMasterId = trm1.iMasterId cross apply (select distinct ad.PaymentType, ad.AccountNo from  muCore_terminalmachines_AdditionalDetails_Details ad where ad.imasterid = trm.iMasterId and ad.AccountNo = dta.Account  and  ad.PaymentType = {paymentType}) addt where trm.iStatus = 0 and trm.bgroup =0 and isnull(dta.IsAllocatedToSale,0) = 0   and trm1.Outlet = {outletid}  and not exists ( select top 1 ReferenceNo from tCore_Data4100_0 dt  where dt.ReferenceNo = dta.TransactionReference) and InternalTxnCode = '{reference}' ";
+            return $"select dta.*, addt.AccountId  from vwPaymentTxns dta left join mCore_terminalmachines trm on trm.sCode = dta.TerminalSerial left join muCore_terminalmachines trm1 on trm.iMasterId = trm1.iMasterId outer apply (select distinct ad.PaymentType, ad.AccountNo, ad.Account AccountId from  muCore_terminalmachines_AdditionalDetails_Details ad where ad.imasterid = trm.iMasterId and ad.AccountNo = dta.Account  and  isnull(ad.PaymentType,4) = {paymentType}) addt  where InternalTxnCode = '{reference}' and  (trm.iStatus = 0 and trm.bgroup =0 and isnull(dta.IsAllocatedToSale,0) = 0   and trm1.Outlet = {outletid} and   isnull(dta.PaymentType,0) = {paymentType})  and not exists ( select top 1 ReferenceNo from tCore_Data4100_0 dt  where dt.ReferenceNo = dta.TransactionReference)  ";
+        }
+
+        public static string GetUnAssignedManualSearchPayment(int outletid, int paymentType, string reference)
+        {
+            return $"select addt.PaymentType, dta.*, addt.AccountId  from vwPaymentTxns dta \r\ncross apply( \r\nselect distinct ad.PaymentType, ad.AccountNo, ad.Account AccountId \r\nfrom  mCore_terminalmachines trm \r\nleft join muCore_terminalmachines trm1 on trm.iMasterId = trm1.iMasterId \r\nleft join muCore_terminalmachines_AdditionalDetails_Details ad on  ad.imasterid = trm.iMasterId \r\nwhere ad.AccountNo = dta.Account  and  isnull(ad.PaymentType,4) = {paymentType} and  trm1.Outlet = {outletid} and trm.iStatus = 0 and trm.bgroup =0\r\n) addt  \r\nwhere InternalTxnCode = '{reference.Trim()}'  and isnull(dta.IsAllocatedToSale,0) = 0     and not exists ( select top 1 ReferenceNo from tCore_Data4100_0 dt  where dt.ReferenceNo = dta.TransactionReference)  \r\n";
         }
         public static string GetOutstandingAmtDetails(int outletid, bool manualvalidate, string reference,decimal outstandingamt)
         {

@@ -381,6 +381,7 @@
     <Compile Include="Manager\PaymentManager.cs" />
     <Compile Include="Manager\PaymentValidation.cs" />
     <Compile Include="Manager\ReportManager.cs" />
+    <Compile Include="Models\CheckoutDTO.cs" />
     <Compile Include="Models\AdvancedPaymentDTO.cs" />
     <Compile Include="Models\BankPaymentDTO.cs" />
     <Compile Include="Models\BillSettlement.cs" />
@@ -525,6 +526,7 @@
     <EmbeddedResource Include="SqlScripts\Script003_AlterPaymentsView.sql" />
     <EmbeddedResource Include="SqlScripts\Script004_TemporaryPaymentReserved.sql" />
     <EmbeddedResource Include="SqlScripts\Script005_AddColToAdvancePayment.sql" />
+    <EmbeddedResource Include="SqlScripts\Script006_AlterPaymentsViewStatusAdd.sql" />
     <Content Include="Web.config" />
     <Content Include="Web.Debug.config">
       <DependentUpon>Web.config</DependentUpon>

@@ -40,5 +40,9 @@ namespace FocusSalesModule.Queries
         {
             return $"select sRmaNo from tCore_Rma_0 where iBodyId = {lineId}";
         }
+        public static string GetCheckoutQry(int headerId)
+        {
+            return $"select top 1 h.sVoucherNo DocNo, dbo.IntToDate(h.iDate) DocDate,cust.iMasterId CustomerId, cust.sName CustomerName, ol.iMasterId OutletId, ol.sName OutletName, cs.iMasterId CostCenterId, cs.sName CostCenterName, mb.iMasterId MemberId, mb.sName MemberName  from tCore_Header_0 h join tCore_Data_0 d on d.iHeaderId = h.iHeaderId join tCore_Data_Tags_0 tg on tg.iBodyId = d.iBodyId left join mPos_Member mb on mb.iMasterId = tg.iTag1106 join mCore_CostCenter cs on cs.iMasterId = d.iFaTag join mPos_Outlet ol on ol.iMasterId = d.iInvTag join mCore_Account cust on cust.iMasterId = d.iBookNo where h.iHeaderId = {headerId}";
+        }
     }
 }

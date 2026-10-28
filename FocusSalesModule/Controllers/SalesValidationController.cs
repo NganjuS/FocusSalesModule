@@ -62,9 +62,18 @@ namespace FocusSalesModule.Controllers
             HashData<OnlinePaymentDTO> resp = new HashData<OnlinePaymentDTO>();
             try
             {
+               if(integrationtype != (Int32)AppDefaults.IntegrationTypes.Unassigned)
+                {
+                    resp.datalist = DbCtx<OnlinePaymentDTO>.GetObjList(compid, PaymentDetailsQueries.GetManualSearchPayment(outletid, integrationtype, reference));
+                }
+               else
+                {
+                    resp.datalist = DbCtx<OnlinePaymentDTO>.GetObjList(compid, PaymentDetailsQueries.GetUnAssignedManualSearchPayment(outletid, integrationtype, reference));
+                }
 
-                resp.datalist = DbCtx<OnlinePaymentDTO>.GetObjList(compid, PaymentDetailsQueries.GetManualSearchPayment(outletid, integrationtype,reference));
-                resp.result = 1;
+
+
+                    resp.result = 1;
 
             }
             catch (Exception ex)
@@ -745,13 +754,13 @@ namespace FocusSalesModule.Controllers
 
                 string wUrl = $"{baseUrl}/screen/transactions/{AppUtilities.GetScreenName(compid, vtype)}/{docno.Replace("/", "~~")}";
                 HashDataFocus response = APIManager.getData(sessionid, wUrl);
-                if(response.result <= 0)
+
+                if(response.result != 1)
                 {
-                    resp.result = response.result;
-                    resp.message = response.message;
-                    return resp;
+                    throw new Exception(response.message);
 
                 }
+
                 Hashtable docheader = JsonConvert.DeserializeObject<Hashtable>(response.data[0]["Header"].ToString());
                 Hashtable flagDetails = JsonConvert.DeserializeObject<Hashtable>(docheader["Flags"].ToString());
                 bool isApproved = Convert.ToBoolean(flagDetails["Approved"]);
@@ -760,7 +769,8 @@ namespace FocusSalesModule.Controllers
                 List<Hashtable> docbody = JsonConvert.DeserializeObject<List<Hashtable>>(response.data[0]["Body"].ToString());
 
 
-                Hashtable header = PosReceiptScreenMain.BuildReceiptHeader(docheader, isApproved);
+                Hashtable header = PosReceiptScreenMain.BuildReceiptHeader(compid,docheader, isApproved);
+
                 List<Hashtable> doclines = PosReceiptScreenMain.PaymentBuildReceiptLines(docbody, paymentList);
 
 
