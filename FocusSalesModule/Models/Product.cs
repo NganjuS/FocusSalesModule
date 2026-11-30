@@ -12,6 +12,7 @@ namespace FocusSalesModule.Models
         public int ItemId { get; set; }       
         public string ItemCode { get; set; }
         public string ItemName { get; set; }
+        public string Barcode { get; set; }
         public int BaseUnitId { get; set; }
         public int PostedRma { get; set; }
         public int UnitId { get; set; }
@@ -34,7 +35,10 @@ namespace FocusSalesModule.Models
         public int RefId { get; set; }
         public int LinkId { get; set; }
         public bool Base { get; set; }
+      
         public bool Closed { get; set; }
+        public bool IsBarcodeItem { get; set; } = false;
+        public bool HasMandatory { get; set; } = false;
         public string LinkVoucherNo { get; set; }
         public string DocNo { get; set; }
         public int LinkVoucherType { get; set; }
@@ -42,5 +46,6 @@ namespace FocusSalesModule.Models
         public decimal VoucherDiscount { get; set; }
         public bool HasScheme { get; set; }
         public string SchemeDocNo { get; set; } = String.Empty;
+        public string SchemeDesc { get; set; } = String.Empty;
     }
 }

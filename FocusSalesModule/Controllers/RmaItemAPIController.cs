@@ -1,10 +1,13 @@
 ﻿using FocusSalesModule.Data;
+using FocusSalesModule.DTO;
+using FocusSalesModule.Helpers;
 using FocusSalesModule.Logs;
 using FocusSalesModule.Models;
 using FocusSalesModule.Queries;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -23,25 +26,56 @@ namespace FocusSalesModule.Controllers
             HashData<Product> hashData = new HashData<Product>();
             try
             {
-                hashData.data = DbCtx<Product>.GetObj(compid, ProductQueries.GetRmaData(rmano, outletid));
-                if(hashData.data == null)
+                int txndate = UtilFuncs.GetDateToInt(DateTime.Now);
+                if (!IsBarcode(rmano))
                 {
-                    hashData.result = -1;
-                    hashData.message = "Rma number is not valid";
-                    return hashData;
-                }
-
-                //Check if consumed
-                if(hashData.data != null )
-                {
-                    if (hashData.data.Stock <= 0)
+                    hashData.data = DbCtx<Product>.GetObj(compid, ProductQueries.GetRmaData(rmano, outletid));
+                    if (hashData.data == null)
                     {
+                       
+                        //Try get code or barcode item
+                        var product = DbCtx<Product>.GetObj(compid, ProductQueries.GetBarcodeItem($" (pr.sCode = '{rmano}' or cl.sBarcode1 = '{rmano}') ", outletid, txndate));
+                        if (product != null)
+                        {
+                            product.IsBarcodeItem = true;
+                            product.Qty = 1;
+                            hashData.data = product;
+                            hashData.result = 1;
+                            hashData.message = "";
+                            return hashData;
+
+                        }
+
                         hashData.result = -1;
-                        hashData.message = "Rma has already been utilised !!";
+                        hashData.message = "Rma number is not valid";
                         return hashData;
                     }
+                    else
+                    {
+                        if (hashData.data.Stock <= 0)
+                        {
+                            hashData.result = -1;
+                            hashData.message = "Rma has already been utilised !!";
+                            return hashData;
+                        }
+                    }
                 }
-                hashData.result = 1;
+                else
+                {
+                    var scaleData = rmano.ParseScaleBarcode();
+                    var product = DbCtx<Product>.GetObj(compid, ProductQueries.GetBarcodeItem($" pr.sCode = '{scaleData.ItemCode}' ", outletid, txndate));
+
+                    if (product == null)
+                        throw new Exception($"Item with code {scaleData.ItemCode} not found !!");
+                    product.IsBarcodeItem =true;
+                    product.Qty = scaleData.WeightKg;
+                    hashData.data = product;
+
+
+                }
+
+
+                    hashData.result = 1;
             }
             catch (Exception ex)
             {
@@ -52,7 +86,57 @@ namespace FocusSalesModule.Controllers
             }
             return hashData;
         }
+        private bool IsBarcode(string rmano)
+        {
 
+            return rmano.Length == 13 && rmano.StartsWith("2")  && rmano.Substring(6, 1) == "0";
+        }
+        [HttpPost]
+        [Route("validateschemes")]
+        public HashData<ItemLine> GetValdateSchemes(int compid, List<ItemLine> itemLines)
+        {
+            HashData<ItemLine> hashData = new HashData<ItemLine>();
+            try
+            { 
+                var requiredSchemeItems = itemLines.Where(x => x.SchemeItem == "Yes").ToList();
+                //Check if all required scheme items are present
+                foreach(var schemeItem in requiredSchemeItems)
+                {
+                    var schItems = DbCtx<SchemeLine>.GetObjList(compid, TxnQueries.GetMandatorySchemeItemListQry(schemeItem.Item));
+                    //Get all scheme items for the main item
+                    var addedSchemeItems = itemLines.Where(x => x.LinkedItem == schemeItem.Item).ToList();
+
+                    if (schItems.Count > 0 )
+                    {
+                        foreach(var schItem in schItems)
+                        {
+                            var isAdded = addedSchemeItems.Any(x => x.Item == schItem.ItemId);
+                            if (!isAdded)
+                            {
+                                throw new Exception( $"Mandatory scheme item {schItem.ItemName} is not added !!");
+                                
+                            }
+                        }
+                                            
+                    }
+                   
+                }
+
+                hashData.result = 1;
+                hashData.message = $"No Mandatory Items !!";
+                return hashData;
+
+
+            }
+            catch (Exception ex)
+            {
+                Logger.writeLog(ex.Message);
+                Logger.writeLog(ex.StackTrace);
+                hashData.result = -1;
+                hashData.message = ex.Message;
+            }
+            return hashData;
+        }
         [HttpGet]
         [Route("schemermaitems")]
         public HashData<ItemSetLine> GetSchemeRmaItem(int compid, int outletid, int itemid,int txndate,string rmano)
@@ -78,6 +162,53 @@ namespace FocusSalesModule.Controllers
                         return hashData;
                     }
                 }
+                hashData.result = 1;
+            }
+            catch (Exception ex)
+            {
+                Logger.writeLog(ex.Message);
+                Logger.writeLog(ex.StackTrace);
+                hashData.result = -1;
+                hashData.message = ex.Message;
+            }
+            return hashData;
+        }
+        [HttpGet]
+        [Route("normalschemeitems")]
+        public HashData<ItemSetLine> GetNormalSchemeItems(int compid, int outletid, int itemid, int txndate, string code)
+        {
+            HashData<ItemSetLine> hashData = new HashData<ItemSetLine>();
+            try
+            {
+                hashData.data = DbCtx<ItemSetLine>.GetObj(compid, ProductQueries.GetSchemeNormalData(itemid, outletid, code, txndate));
+                if (hashData.data == null)
+                {
+                    hashData.result = -1;
+                    hashData.message = "code or barcode is invalid";
+                    return hashData;
+                }
+
+              
+                hashData.result = 1;
+            }
+            catch (Exception ex)
+            {
+                Logger.writeLog(ex.Message);
+                Logger.writeLog(ex.StackTrace);
+                hashData.result = -1;
+                hashData.message = ex.Message;
+            }
+            return hashData;
+        }
+        [HttpGet]
+        [Route("schemermaitemlist")]
+        public HashData<SchemeLine> GetSchemeRmaItemList(int compid, int outletid, int itemid, int txndate)
+        {
+            HashData<SchemeLine> hashData = new HashData<SchemeLine>();
+            try
+            {
+                hashData.datalist = DbCtx<SchemeLine>.GetObjList(compid, TxnQueries.GetSchemeItemListQry(outletid,itemid, txndate));
+
                 hashData.result = 1;
             }
             catch (Exception ex)

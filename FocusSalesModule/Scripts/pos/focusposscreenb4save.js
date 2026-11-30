@@ -1,10 +1,34 @@
 ﻿var posBaseUrl = `/focussalesmodule/`;
+var requestsProcessed = [];
+var requestId = 0;
+function isRequestProcessed(iRequestId) {
+    for (let i = 0; i < requestsProcessed.length; i++) {
+        if (requestsProcessed[i] == iRequestId) {
+            return true;
+        }
+    } return false;
+}
+function focusSessionUpdater(callbackFunc) {
+    ++requestId;
+    Focus8WAPI.getGlobalValue(callbackFunc, "", requestId);
+}
+function setSession(response) {
+
+    if (isRequestProcessed(response.iRequestId)) {
+        return;
+    }
+    requestsProcessed.push(response.iRequestId);
+    const alpineComponent = document.getElementById('full-container')._x_dataStack[0];
+    alpineComponent.saveTxn(response.data);
+
+}
 function posSystem() {
         return {
             compid: 0,
             sessionid: "",
             isDisabled: false,
             docno: "",
+            bsuspended: false,
             vtype : 0,
             outletid: 0,
             iscreditsale: false,
@@ -64,14 +88,26 @@ function posSystem() {
                 this.updateTotals(paymentMode);
 
             },
-            saveTxn() {
+            initSave() {
 
+                focusSessionUpdater("setSession");
+            },
+            saveTxn(focusData) {
+
+                this.sessionid = focusData.SessionId;
+                this.username = focusData.UserName;
+                this.loginid = focusData.LoginId;
+
+                let self = this;
                 let totalPayment = this.getOustandingAmt();
                 if (this.iscreditsale && totalPayment > this.totalInvoiceAmt) {
 
                     this.showAlertMessage("Credit sale received amount cannot be more than the sale amount !!", "warning");
                     return;
                 }
+                //Check if session has expired.
+              
+
                 //If not value is entered for credit sale, then we can allow to save the transaction as credit sale
                 if (this.iscreditsale && totalPayment == 0) {
                     let data = {};
@@ -87,7 +123,7 @@ function posSystem() {
                     this.showAlertMessage("Paid amount should be equal to sale amount !!", "warning");
                     return;
                 }
-                this.showProgress(`Searching ...`)
+                this.showProgress(`Saving ...`)
                 
                 let mainUrl = `${posBaseUrl}api/sales/savetemppayment/?compid=${this.compid}&vtype=${this.vtype}&sessionid=${this.sessionid}`;
                 //Filter payment types
@@ -104,7 +140,7 @@ function posSystem() {
                 //console.log(postPaymentObject);
                 window.parent.paymentHeaderObj.BillSettlement = postPaymentObject;
 
-                let self = this;
+                
                 fetch(mainUrl, {
                     method: "POST",
                     headers: {

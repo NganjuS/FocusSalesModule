@@ -48,6 +48,7 @@ namespace FocusSalesModule.Screens
         {
             return DbCtx<int>.GetObj(compid, $"select iVoucherType from cCore_Vouchers_0 where sName = '{screenName}'");
         }
+
         public static Hashtable BuildReceiptHeader(int compid,Hashtable docheader, bool isApproved)
         {
             var flags = new Hashtable();
@@ -71,9 +72,75 @@ namespace FocusSalesModule.Screens
                 { "Flags" , flags }
             };
         }
+        public static Hashtable BuildReceiptHeaderByDoc(int compid,List<CheckoutDTO> posDTOs)
+        {
+            
+            var checkout = posDTOs.FirstOrDefault();
+            var flags = new Hashtable();
+            flags["Suspended"] = !checkout.IsApproved;
+
+            return new Hashtable()
+            {
+                { "Account__Id" , checkout.CustomerId},
+                { "Cost Center__Id" , checkout.CostCenterId},
+                { "Outlet__Id" , checkout.OutletId},
+                { "Member__Id" , checkout.MemberId},
+                { "POSDocNo" , checkout.DocNo},
+                { "Flags" , flags }
+            };
+        }
         public static CheckoutDTO GetCheckoutDTO(int compid ,int headerid)
         {
             return DbCtx<CheckoutDTO>.GetObj(compid , TxnQueries.GetCheckoutQry(headerid));
+        }
+        public static List<Hashtable> BuildReceiptLinesByDoc(List<CheckoutDTO> posDTOs, List<BillSettlement> billSettlements)
+        {
+            List<Hashtable> payLines = new List<Hashtable>();
+
+            foreach (var payment in billSettlements)
+            {
+
+
+                int accountId = AppUtilities.GetAccountId(payment.TypeSelect, payment);
+                if (payment.TypeSelect == (Int32)PaymentTypes.Cash)
+                {
+                    var cashPayment = new Hashtable
+                        {
+                            {"Account__Id",  accountId },
+                            { "Amount" , payment.Amount.ToString()},
+                            { "Payment Type__Id", payment.iMasterId },
+                            { "ReferenceNo",  payment.Reference}
+
+                        };
+
+                    payLines.Add(cashPayment);
+                }
+                else
+                {
+
+                    if (payment.PayList.Count > 0)
+                    {
+
+                        foreach (var pay in payment.PayList)
+                        {
+                            var bankPayment = new Hashtable
+                                {
+                                    {"Account__Id",  accountId } ,
+                                    { "Amount" , pay.Amount.ToString() },
+                                    { "Payment Type__Id", payment.iMasterId },
+                                    { "ReferenceNo",  pay.Reference}
+
+                                };
+                            payLines.Add(bankPayment);
+
+                        }
+                    }
+                }
+
+            }
+
+            return payLines;
+
         }
         public static List<Hashtable> BuildReceiptLines(List<Hashtable> datalist, List<BillSettlement> billSettlements)
         {
@@ -146,6 +213,29 @@ namespace FocusSalesModule.Screens
             
             return payLines;
         
+        }
+        public static List<Hashtable> PaymentBuildReceiptLinesByDoc(List<CheckoutDTO> posDTOs, List<TemporaryPaymentDataDto> billSettlements)
+        {
+            List<Hashtable> payLines = new List<Hashtable>();
+
+            foreach (var payment in billSettlements)
+            {
+
+                var cashPayment = new Hashtable
+                        {
+                            {"Account__Id",  payment.SelectedAccount },
+                            { "Amount" , payment.Amount.ToString()},
+                            { "Payment Type__Id", payment.PaymentMethodId },
+                            { "ReferenceNo",  payment.Reference}
+
+                        };
+
+                payLines.Add(cashPayment);
+
+            }
+
+            return payLines;
+
         }
         static int GetAccountId(int typeSelect, Outlet outlet)
         {

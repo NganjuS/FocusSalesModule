@@ -56,7 +56,7 @@ function openPOS(response) {
     Focus8WAPI.getFieldValue("getDocumentAmount", ["", "DocNo", "Date", "Outlet", "Cost Center", "CustomerAC", "Member", "Employee", "CreditSales", "DocumentTagId", "Detailed Notes", "CreditNarration"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, postRequestId);
 
     ++postRequestId
-    Focus8WAPI.setBodyFieldValue("setGrandTotal", ["GRAND TOTAL"], [100], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, -1, postRequestId);
+  
     
 }
 function setGrandTotal(response) {
@@ -186,15 +186,17 @@ function getDocPostData(response) {
 
     //"Item", "Unit", "RMA", "Quantity", "Rate", "Gross"
     let payload = {
-        "Item": response.data[1].FieldValue, "Unit": response.data[2].FieldValue, "RMA": response.data[3].FieldValue, "Qty": validateInt(response.data[4].FieldValue), "Rate": validateDecimal(response.data[5].FieldValue), "Gross": validateDecimal(response.data[6].FieldValue), "Discount": validateDecimal(response.data[7].FieldValue), "SchemeItem": response.data[8].FieldValue, LinkedItem: response.data[9].FieldValue
+        "Item": response.data[1].FieldValue, "Unit": response.data[2].FieldValue, "RMA": response.data[3].FieldValue, "Qty": formatNum(response.data[4].FieldValue), "Rate": formatNum(response.data[5].FieldValue), "Gross": formatNum(response.data[6].FieldValue), "Discount": formatNum(response.data[7].FieldValue), "SchemeItem": response.data[8].FieldValue, LinkedItem: response.data[9].FieldValue
     };
     postShadowItemList.push(payload);
 
     if (response.iRequestId == postValidRows) {
 
         console.log("Finished loading items, continuing to post");
-        let amount = validateDecimal(postShadowItemList.reduce((sum, item) => sum + item.Gross, 0));
-        let discAmt = validateDecimal(postShadowItemList.reduce((sum, item) => sum + item.Discount, 0));
+        console.log(postShadowItemList);
+
+        let amount = formatNum(postShadowItemList.reduce((sum, item) => sum + item.Gross, 0));
+        let discAmt = formatNum(postShadowItemList.reduce((sum, item) => sum + item.Discount, 0));
 
         if (amount <= 0) {
             alert("Sale amount not valid !!");
@@ -202,9 +204,11 @@ function getDocPostData(response) {
             Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
             return;
         }
+
         for (let i = 0; i < postShadowItemList.length; i++) {
 
-            if (postShadowItemList[i].SchemeItem != "Yes" && validateDecimal(postShadowItemList[i].Rate) <= 0) {
+            //Validate Schemes
+            if (postShadowItemList[i].SchemeItem != "Yes" && formatNum(postShadowItemList[i].Rate) <= 0) {
                 alert(`Rate required for item on line ${i + 1} !! `);
                 isProcessing = false;
                Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
@@ -221,10 +225,41 @@ function getDocPostData(response) {
                     return;
                 }
             }
+            
         }
+        
+        (async () => {
+            try {
 
-        ++postRequestId
-        Focus8WAPI.getBodyFieldValue("getGrandTotal", ["", "GRAND TOTAL", "Additional Charges", "Additional Discount", "BUY NOW PAY LATER"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, -1, postRequestId);
+                //Validate mandatory scheme items
+                let schemesExists = postShadowItemList.some(x => x.SchemeItem == "Yes");
+
+                if (schemesExists) {
+
+                    let schresponse = await ValidateSchemeItems(postShadowItemList);
+                    console.log("Scheme logs ...");
+                    console.log(schresponse);
+                    if (schresponse.result != 1) {
+
+                        alert(schresponse.message);
+                        isProcessing = false;
+                        Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
+                        return;
+                    }
+                }
+                ++postRequestId
+                Focus8WAPI.getBodyFieldValue("getGrandTotal", ["", "GRAND TOTAL", "Additional Charges", "Additional Discount", "BUY NOW PAY LATER"], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, -1, postRequestId);
+            }
+            catch (err) {
+
+                alert(err);
+                isProcessing = false;
+                Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false);
+                return;
+            }
+
+        })();
+       
         
     }
     //else {
@@ -236,6 +271,24 @@ function getDocPostData(response) {
     //}
 
 }
+async function ValidateSchemeItems(payload) {
+    const mainUrl = `${posBaseUrl}/api/sales/validateschemes/?compid=${paymentHeaderObj.CompId}`;
+    console.log("Called validate schemes ....", mainUrl);
+
+    const response = await fetch(mainUrl, {
+        method: "POST",
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+        throw new Error(await response.text());
+    }
+
+    const dataObj = await response.json();
+    console.log(dataObj);
+    return dataObj;
+}
 async function getGrandTotal(response) {
 
     if (isPostRequestProcessed(response.iRequestId)) {
@@ -243,14 +296,14 @@ async function getGrandTotal(response) {
     }
     postRequestsProcessed.push(response.iRequestId);
 
-    let grossAmt = validateDecimal(postShadowItemList.reduce((sum, item) => sum + item.Gross, 0));
+    let grossAmt = formatNum(postShadowItemList.reduce((sum, item) => sum + item.Gross, 0));
 
-    let discAmt = validateDecimal(postShadowItemList.reduce((sum, item) => sum + item.Discount, 0));
+    let discAmt = formatNum(postShadowItemList.reduce((sum, item) => sum + item.Discount, 0));
 
-    let grandTotal = validateDecimal(response.data[1].OutputValue);
-    let additionalCharges = validateDecimal(response.data[2].OutputValue);
-    let additionalDisc = validateDecimal(response.data[3].OutputValue);
-    let buyNowPayLater = validateDecimal(response.data[4].OutputValue);
+    let grandTotal = formatNum(response.data[1].OutputValue);
+    let additionalCharges = formatNum(response.data[2].OutputValue);
+    let additionalDisc = formatNum(response.data[3].OutputValue);
+    let buyNowPayLater = formatNum(response.data[4].OutputValue);
 
     let finalTotal = grossAmt - discAmt + additionalCharges - additionalDisc - buyNowPayLater;
     //if (paymentHeaderObj.IsCreditSale) {
@@ -266,7 +319,10 @@ async function getGrandTotal(response) {
         Focus8WAPI.continueModule(Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, true);
         return;
     }
-   
+
+    ++postRequestId;
+    Focus8WAPI.setFieldValue("afterGrandTotalAdded", ["GRAND TOTAL"], [finalTotal], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, postRequestId);
+    
     try {
 
         let isReversed = await checkIfReversed(paymentHeaderObj.CompId, paymentHeaderObj.DocNo);
@@ -386,7 +442,7 @@ function setDocumentIdentifier(dataObj) {
 
             if (itemObjList.length > 0) {
 
-                let discAmt = validateDecimal(itemObjList.reduce((sum, item) => sum + item.Amount, 0))
+                let discAmt = formatNum(itemObjList.reduce((sum, item) => sum + item.Amount, 0))
                 let reference = itemObjList.map(x => x.Reference).join(",");
                 ++postRequestId;
   
@@ -402,6 +458,9 @@ function afterIdentifierAdded(response) {
 
 }
 function afterDiscountAdded(response) {
+
+}
+function afterGrandTotalAdded(response) {
 
 }
 function onPosClosePopupStop() {
@@ -422,11 +481,21 @@ function onPosClosePopupContinue() {
 
 }
 
-function validateDecimal(num) {
+function formatNum(value) {
+    if (isNaN(parseFloat(value)))
+        return 0.00;
 
-    return isNaN(parseFloat(num)) ? 0.00 : parseFloat(num);
-}
-function validateInt(num) {
+    let val = parseFloat(value);
+    
+    return Math.round((val + Number.EPSILON) * 100) / 100;
 
-    return isNaN(parseInt(num)) ? 0.00 : parseInt(num);
 }
+
+//function formatNum(num) {
+
+//    return isNaN(parseFloat(num)) ? 0.00 : parseFloat(num);
+//}
+//function formatNum(num) {
+
+//    return isNaN(parseInt(num)) ? 0.00 : parseInt(num);
+//}

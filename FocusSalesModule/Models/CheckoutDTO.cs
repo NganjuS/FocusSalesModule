@@ -7,8 +7,11 @@ namespace FocusSalesModule.Models
 {
     public class CheckoutDTO
     {
+        public int  HeaderId { get; set; }
         public string DocNo { get; set; }
         public DateTime DocDate { get; set; }
+        public bool IsSuspended { get; set; }
+        public bool IsApproved { get; set; }
         public int CustomerId { get; set; }
         public string CustomerName { get; set; }
         public int OutletId { get; set; }

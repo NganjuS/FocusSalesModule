@@ -22,11 +22,29 @@ using static FocusSalesModule.Helpers.AppUtilities;
 
 namespace FocusSalesModule.Controllers
 {
+    
     [RoutePrefix("api/salespayments")]
     public class SalesValidationController : ApiController
     {
 
         Dictionary<string, string> PaymentTbleDef = new Dictionary<string, string> { { "fpl_OnlinePayments", "TransactionReference" }, { "fpl_WemaBankTxns", "transactionId" } };
+
+        [HttpGet]
+        [Route("sessioncheck")]
+        public HashDataFocus GetMasterList(int compid,string sessionid, int vtype,string docno)
+        {
+            string baseUrl = WebConfigurationManager.AppSettings["Server_API_IP"];
+            string url = baseUrl + "/List/Masters/Core__Account/Trees";
+            HashDataFocus resp =  APIManager.getData(sessionid, url);
+            //if(resp.result != 1)
+            //{
+            //    DbCtx<Int32>.ExecuteNonQry(compid, $"update tCore_Header_0 set bSuspended = 1 where sVoucherNo = '{docno}' and iVoucherType = {vtype}");
+
+            //}
+            return resp;
+        }
+
+
         [HttpGet]
         [Route("validatesale")]
         public HashData<dynamic> GetValidateSale(int compid, int outletid, bool manualvalidate,string reference,decimal outstandingamt)
@@ -70,10 +88,7 @@ namespace FocusSalesModule.Controllers
                 {
                     resp.datalist = DbCtx<OnlinePaymentDTO>.GetObjList(compid, PaymentDetailsQueries.GetUnAssignedManualSearchPayment(outletid, integrationtype, reference));
                 }
-
-
-
-                    resp.result = 1;
+                resp.result = 1;
 
             }
             catch (Exception ex)
@@ -747,31 +762,32 @@ namespace FocusSalesModule.Controllers
                     //return resp;
                 }
 
-
-
-
                 //Post to payment screen
 
-                string wUrl = $"{baseUrl}/screen/transactions/{AppUtilities.GetScreenName(compid, vtype)}/{docno.Replace("/", "~~")}";
-                HashDataFocus response = APIManager.getData(sessionid, wUrl);
+                //string wUrl = $"{baseUrl}/screen/transactions/{AppUtilities.GetScreenName(compid, vtype)}/{docno.Replace("/", "~~")}";
+                //HashDataFocus response = APIManager.getData(sessionid, wUrl);
 
-                if(response.result != 1)
-                {
-                    throw new Exception(response.message);
+                //if(response.result != 1)
+                //{
+                //    throw new Exception(response.message);
 
-                }
+                //}
 
-                Hashtable docheader = JsonConvert.DeserializeObject<Hashtable>(response.data[0]["Header"].ToString());
-                Hashtable flagDetails = JsonConvert.DeserializeObject<Hashtable>(docheader["Flags"].ToString());
-                bool isApproved = Convert.ToBoolean(flagDetails["Approved"]);
+                //Hashtable docheader = JsonConvert.DeserializeObject<Hashtable>(response.data[0]["Header"].ToString());
+                //Hashtable flagDetails = JsonConvert.DeserializeObject<Hashtable>(docheader["Flags"].ToString());
+                //bool isApproved = Convert.ToBoolean(flagDetails["Approved"]);
                
 
-                List<Hashtable> docbody = JsonConvert.DeserializeObject<List<Hashtable>>(response.data[0]["Body"].ToString());
+                //List<Hashtable> docbody = JsonConvert.DeserializeObject<List<Hashtable>>(response.data[0]["Body"].ToString());
 
+                List<CheckoutDTO> posDTOs = DbCtx<CheckoutDTO>.GetObjList(compid,TxnQueries.GetPOSDataByDocNo(docno));
 
-                Hashtable header = PosReceiptScreenMain.BuildReceiptHeader(compid,docheader, isApproved);
+                if(posDTOs ==null || posDTOs.Count == 0)
+                    throw new Exception("No POS data found for this document, please save and try again !!");
 
-                List<Hashtable> doclines = PosReceiptScreenMain.PaymentBuildReceiptLines(docbody, paymentList);
+                Hashtable header = PosReceiptScreenMain.BuildReceiptHeaderByDoc(compid, posDTOs);
+
+                List<Hashtable> doclines = PosReceiptScreenMain.PaymentBuildReceiptLinesByDoc(posDTOs, paymentList);
 
 
                 if (headerid != 0)                    

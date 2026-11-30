@@ -652,16 +652,17 @@ async function searchRma(rmano, outletid)
             return;
         }
         else {
-           
+
+            curItemName = '';
+            shadowItemList = [];
+            freeItem = '';
+            loopMssg = '';
+            curRow = 0;
+            loadedItem = null;
            
             if (validRows == 0) {
 
-                curItemName = '';
-                shadowItemList = [];
-                freeItem = '';
-                loopMssg = '';
-                curRow = 0;
-                loadedItem = null;
+                
                 setLineItemsToDoc(1, dataObj.data)
                 
             }
@@ -675,7 +676,7 @@ async function searchRma(rmano, outletid)
         }
         catch (err) {
 
-        showMessageAlert("Error when searching Rma: " + err,"error");
+            showMessageAlert("Error when searching Rma: " + err,"error");
     
         }
         finally {
@@ -742,18 +743,26 @@ function getDocBodyData(response) {
             // let rmaExists = false;
             //Find Item in shadow list
         let itemExists = shadowItemList.find(x => x.Item == loadedItem.ItemId);
-            if (itemExists) {
+        //For barcode items, dont allow duplicates
+        //if (loadedItem.IsBarcodeItem && itemExists) {
+        //    showMessageAlert("Item already exists !!", "warning");
+        //    return;
+        //}
+
+        if (itemExists) {
+
                 let rmaExists = itemExists.RMA.find(x => x == loadedItem.RmaNo);
                 console.log(rmaExists);
                 rowNo = shadowItemList.indexOf(itemExists) + 1;
+
                 if (rmaExists) {
                     
                     showMessageAlert("RMA already exists !!", "warning");
                    
                     let newQty = itemExists.RMA.length;
-                    let gross = parseInt(newQty) * parseFloat(itemExists.Rate);
+                    let gross = formatNum(newQty) * formatNum(itemExists.Rate);
 
-                    let vatrate = parseFloat(loadedItem.VAT);
+                    let vatrate = formatNum(loadedItem.VAT);
                     let vatratecalc = vatrate > 0 ? vatrate / 100 : 0;
                     let taxableValue = gross / (1 + vatratecalc);
                     let vatamt = taxableValue * vatratecalc;
@@ -766,18 +775,38 @@ function getDocBodyData(response) {
                     //clearSearchField();
                    
                     ++requestId;
-                    
-                    itemExists.RMA.push(loadedItem.RmaNo);
-                    let newQty = itemExists.RMA.length;
-                    let gross = parseInt(newQty) * parseFloat(itemExists.Rate);
+                    if (!loadedItem.IsBarcodeItem) {
 
-                    let vatrate = parseFloat(loadedItem.VAT);
-                    let vatratecalc = vatrate > 0 ? vatrate / 100 : 0;
-                    let taxableValue = gross / (1 + vatratecalc);
-                    let vatamt = taxableValue * vatratecalc;
+                        itemExists.RMA.push(loadedItem.RmaNo);
+                        let newQty = itemExists.RMA.length;
+                        let gross = formatNum(newQty) * formatNum(itemExists.Rate);
+
+                        let vatrate = formatNum(loadedItem.VAT);
+                        let vatratecalc = vatrate > 0 ? vatrate / 100 : 0;
+                        let taxableValue = gross / (1 + vatratecalc);
+                        let vatamt = taxableValue * vatratecalc;
 
 
-                    Focus8WAPI.setBodyFieldValue("afterLineAdded", ["RMA", "Quantity", "Rate", "Discount", "Gross", "Taxable Value", "Vat"], [itemExists.RMA, newQty, itemExists.Rate, itemExists.Discount, gross, taxableValue, vatamt], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, rowNo, requestId);
+                        Focus8WAPI.setBodyFieldValue("afterLineAdded", ["RMA", "Quantity", "Rate", "Discount", "Gross", "Taxable Value", "Vat"], [itemExists.RMA, newQty, itemExists.Rate, itemExists.Discount, gross, taxableValue, vatamt], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, rowNo, requestId);
+
+                    }
+                    else
+                    {
+
+
+                        let newQty = formatNum(loadedItem.Qty) + formatNum(itemExists.Qty);
+                        let gross = formatNum(newQty) * formatNum(itemExists.Rate);
+
+                        let vatrate = formatNum(loadedItem.VAT);
+                        let vatratecalc = vatrate > 0 ? vatrate / 100 : 0;
+                        let taxableValue = gross / (1 + vatratecalc);
+                        let vatamt = taxableValue * vatratecalc;
+                      
+
+                        Focus8WAPI.setBodyFieldValue("afterLineAdded", ["Quantity", "Rate", "Discount", "Gross", "Taxable Value", "Vat"], [newQty, itemExists.Rate, itemExists.Discount, gross, taxableValue, vatamt], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, rowNo, requestId);
+
+                    }
+                  
 
 
                 }
@@ -792,21 +821,35 @@ function getDocBodyData(response) {
     }
 
 }
+function formatNum(value) {
+
+    if (isNaN(parseFloat(value)))
+        return 0.00;
+
+    let val = parseFloat(value);
+
+    return Math.round((val + Number.EPSILON) * 100) / 100;
+}
 
 async function setLineItemsToDoc(rowNo, item) {
     curItemName = item.ItemName;
  
     if (item.HasScheme) {
 
-        const result = await Swal.fire({
-            title: 'Confirm Scheme Item Selection',
-            text: 'This item has scheme items, do you want to load them?',
-            icon: 'info',
-            showCancelButton: true,
-            allowOutsideClick: false,
-            confirmButtonText: 'Yes, proceed',
-            cancelButtonText: 'Ignore'
-        });
+        let result = { isConfirmed: item.HasMandatory }
+
+        if (!item.HasMandatory) {
+
+             result = await Swal.fire({
+                title: 'Confirm Scheme Item Selection',
+                text: 'This item has scheme items, do you want to load them?',
+                icon: 'info',
+                showCancelButton: true,
+                allowOutsideClick: false,
+                confirmButtonText: 'Yes, proceed',
+                cancelButtonText: 'Ignore'
+            });
+        }
 
         if (result.isConfirmed) {
 
@@ -822,6 +865,7 @@ async function setLineItemsToDoc(rowNo, item) {
             await addSchemes(item, rowNo);
         }
         else {
+
             item.SchemeDocNo = "";
             setDataToUI(rowNo, item, 'No');
         }
@@ -836,12 +880,13 @@ async function setLineItemsToDoc(rowNo, item) {
 function setDataToUI(rowNo, item, hasScheme) {
 
     ++requestId;
-    let gross = parseInt(item.Qty) * parseFloat(item.Price);
+    let gross = formatNum(item.Qty) * formatNum(item.Price);
 
-    let vatrate = parseFloat(item.VAT);
+    let vatrate = formatNum(item.VAT);
     let vatratecalc = vatrate > 0 ? vatrate / 100 : 0;
     let taxableValue = gross / (1 + vatratecalc);
     let vatamt = taxableValue * vatratecalc;
+    console.log("Calcs:", gross, taxableValue, vatrate, vatamt)
 
     Focus8WAPI.setBodyFieldValue("afterLineAdded", ["Item", "ItemCode", "Unit", "Quantity", "Rate", "Gross", "RMA", "Taxable Value", "Vat", "SchemeItem", "LinkedItem", "SchemeDocNo"], [item.ItemId, item.ItemCode, item.UnitId, item.Qty, item.Price, gross, item.RmaNo, taxableValue, vatamt, hasScheme, 0, item.SchemeDocNo],
         Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, rowNo, requestId);
@@ -871,17 +916,21 @@ function isFreeItemAssigned(orig, freeItem) {
     }
     return false;
 }
+var itemSchemeList = [];
 
 async function addSchemes(origitem, rowNo) {
-    let getRmaItem = true;
-    curRow = rowNo;
 
+    let getRmaItem = true;
+    itemSchemeList = [];
+    curRow = rowNo;
+    await getSchemeItemList(origitem);
+    let itemliststr = showItemList();
     while (getRmaItem)
     {
         console.log("Getting rma ...");
         const result = await  Swal.fire({
             title: 'Scan Scheme Item Rma No',
-            html: `<div id="swal-msg" style="color:#d33;font-size:0.9em;min-height:1.2em;">${loopMssg}</div>`,
+            html: `<div>${itemliststr}</div><div id="swal-msg" style="color:#d33;font-size:0.9em;min-height:1.2em;">${loopMssg}</div>`,
             input: 'text',
             inputPlaceholder: '',
             showCancelButton: true,
@@ -889,12 +938,15 @@ async function addSchemes(origitem, rowNo) {
             position: 'top', 
             confirmButtonText: 'Add',
             cancelButtonText: 'Done',
-            customClass: {
-                popup: 'swal-compact'
-            },
             didRender: () => {
 
-                document.querySelector('.swal2-actions').style.gap = '100px';
+              
+                const popup = Swal.getPopup();
+
+                popup.querySelector('.swal2-actions').style.gap = '100px';
+                popup.querySelector('.swal2-title').style.textAlign = 'left';
+                popup.querySelector('.swal2-html-container').style.textAlign = 'left';
+                popup.querySelector('.swal2-actions').style.justifyContent = 'flex-start';
             },
             inputValidator: (value) => {
                 if (!value) return 'This field is required';
@@ -902,29 +954,48 @@ async function addSchemes(origitem, rowNo) {
         });
 
         const rmaNo = result.value;
-        if (!result.isConfirmed ) {
-            getRmaItem = false;
-            return;
+        if (!result.isConfirmed) {
+
+            //Check if all mandatory scheme items are added
+            if (!validateMandatorySchemeItems()) {
+
+                loopMssg = "Please add all mandatory scheme items";
+                continue;
+            }
+            else {
+
+                getRmaItem = false;
+                return;
+            }
+           
         }
+
         try {
 
             //Search if rma already added for the scheme item
             //console.log("Checking RMA:", rmaNo.trim());
-            //console.table(freeItemsList);
+            loopMssg = "";
+            if (!origitem.IsBarcodeItem) {
 
-         
-            if (isRmaExistsInDoc(rmaNo.trim())) {
+                if (isRmaExistsInDoc(rmaNo.trim())) {
 
-                console.log("RMA already added for the scheme item !!");
-                showSchemeAlert("RMA already added for the scheme item !!", "warning");
-                continue;
+                    console.log("RMA already added for the scheme item !!");
+                    showSchemeAlert("RMA already added for the scheme item !!", "warning");
+                    continue;
+
+                }
+                else {
+
+                    await getSchemeRmaItem(origitem, rmaNo.trim());
+                }
 
             }
             else {
 
-                await getSchemeRmaItem(origitem, rmaNo.trim());
-            }
+                await getNormalItemSchemes(origitem, rmaNo.trim());
 
+            }
+           
             
         }
         catch (err) {
@@ -936,6 +1007,75 @@ async function addSchemes(origitem, rowNo) {
 
     }
    // setRmaSearchFocus();
+}
+function validateMandatorySchemeItems() {
+
+    let mandatoryItems = itemSchemeList.filter(x => x.IsMandatory);
+
+    for (const item of mandatoryItems) {
+       let itemExists = freeItemsList.some(x => x.FreeItemId === item.ItemId);
+       if (!itemExists) {
+           return false;
+       }
+    }
+    return true;
+    
+}
+function showItemList() {
+
+    let itemStr = '';
+    let i = 1;
+    for (const item of itemSchemeList) {
+
+        let requiredStr = item.IsMandatory ? "(Required)" : "";
+        itemStr += `<li>${i}. ${item.ItemName} ${requiredStr}</li>`;
+        ++i;
+    }
+
+    return `<ul>${itemStr}<li><hr/></li></ul>` ;
+}
+async function getSchemeItemList(origitem) {
+
+    let url = `/focussalesmodule/api/sales/schemermaitemlist/?compid=${companyid}&outletid=${outletid}&itemid=${origitem.ItemId}&txndate=${docDate}`;
+
+    let response = await fetch(url);
+    let dataObj = await response.json();
+    itemSchemeList = dataObj.datalist;
+
+}
+async function getNormalItemSchemes(origitem, rmano) {
+
+    let url = `/focussalesmodule/api/sales/normalschemeitems/?compid=${companyid}&outletid=${outletid}&itemid=${origitem.ItemId}&txndate=${docDate}&code=${rmano}`;
+    let response = await fetch(url);
+
+    if (!response.ok) {
+        throw new Error(`Server error: ${response.status}`);
+    }
+
+    let dataObj = await response.json();
+
+    if (dataObj.result != 1) {
+
+        showSchemeAlert(dataObj.message);
+        console.log("Cannot continue ...");
+    }
+    else {
+
+        //Check maximum rma assigned for the scheme item
+        //if (isFreeItemAssigned(origitem, dataObj.data)) {
+        //    showSchemeAlert("Only one unique item allowed per scheme item", "warning");
+        //    return;
+        //}
+        let itemExists = freeItemsList.filter(x => x.FreeItemId == dataObj.data.ItemId);
+
+        if (itemExists.length > 0) {
+            showSchemeAlert("Item already exists", "warning")
+            return;
+        }
+
+        console.log("Scheme item found, setting row...", curRow);
+        await setSchemeItemsToDoc(origitem, dataObj.data)
+    }
 }
 async function getSchemeRmaItem(origitem, rmano) {
 
@@ -970,7 +1110,7 @@ async function getSchemeRmaItem(origitem, rmano) {
 }
 async function setSchemeItemsToDoc(origitem, item) {
 
-    //console.log(item);
+   console.log(item);
     ++requestId;
    
     //Find if free item aleady exists in the document
@@ -984,6 +1124,7 @@ async function setSchemeItemsToDoc(origitem, item) {
             showSchemeAlert("RMA already added for the scheme item !!", "warning")
             return;
         }
+
         if (curItem.RmaNoList.length >= item.Qty) {
 
             showSchemeAlert("Maximum scheme items reached  !!", "warning")
@@ -992,9 +1133,9 @@ async function setSchemeItemsToDoc(origitem, item) {
         
         curItem.RmaNoList.push(item.RmaNo);
         let newQty = curItem.RmaNoList.length;
-        let gross = parseInt(newQty) * parseFloat(curItem.Rate);
+        let gross = formatNum(newQty) * formatNum(curItem.Rate);
 
-        let vatrate = parseFloat(curItem.VAT);
+        let vatrate = formatNum(curItem.VAT);
         let vatratecalc = vatrate > 0 ? vatrate / 100 : 0;
         let taxableValue = gross / (1 + vatratecalc);
         let vatamt = taxableValue * vatratecalc;
@@ -1002,23 +1143,42 @@ async function setSchemeItemsToDoc(origitem, item) {
         loopMssg = '';
         Focus8WAPI.setBodyFieldValue("afterSchemeLineAdded", ["RMA", "Quantity", "Rate", "Discount", "Gross", "Taxable Value", "Vat"], [curItem.RmaNoList, newQty, curItem.Rate, curItem.Discount, gross, taxableValue, vatamt], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, curItem.RowNo, requestId);
 
+        ++requestId;
+        Focus8WAPI.setFieldValue("afterLineAdded", ["SchemeDesc"], [item.SchemeDesc], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, requestId);
     }
     else {
 
+
+        
         curRow += 1;
         let qty = 1;
-        let gross = parseInt(qty) * parseFloat(item.Rate);
+        let gross = formatNum(qty) * formatNum(item.Rate);
 
-        let vatrate = parseFloat(item.VAT);
+        let vatrate = formatNum(item.VAT);
         let vatratecalc = vatrate > 0 ? vatrate / 100 : 0;
         let taxableValue = gross / (1 + vatratecalc);
         let vatamt = taxableValue * vatratecalc;
         
+        if (item.IsBarcodeItem) {
 
+            freeItemsList.push({ IsBarcodeItem: item.IsBarcodeItem,ItemId: origitem.ItemId, FreeItemId: item.ItemId, FreeItemCode: item.ItemCode, FreeItemBarcode: item.Barcode, RmaNoList:[], IsMandatory: item.IsMandatory, RowNo: curRow, Rate: formatNum(item.Rate), VAT: vatrate });
 
-        freeItemsList.push({ ItemId: origitem.ItemId, FreeItemId: item.ItemId, RmaNoList: [item.RmaNo], RowNo: curRow, Rate: parseFloat(item.Rate), VAT: vatrate });
+            Focus8WAPI.setBodyFieldValue("afterSchemeLineAdded", ["Item", "ItemCode", "Quantity", "Rate", "Gross", "Taxable Value", "Vat", "SchemeItem", "LinkedItem", "SchemeDocNo"], [item.ItemId, item.ItemCode, qty, item.Rate, gross, item.RmaNo, taxableValue, vatamt, "Yes", origitem.ItemId, ""], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, curRow, requestId);
+            ++requestId;
+            Focus8WAPI.setFieldValue("afterLineAdded", ["SchemeDesc"], [item.SchemeDesc], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, requestId);
 
-        Focus8WAPI.setBodyFieldValue("afterSchemeLineAdded", ["Item", "ItemCode", "Quantity", "Rate", "Gross", "RMA", "Taxable Value", "Vat", "SchemeItem", "LinkedItem", "SchemeDocNo"], [item.ItemId, item.ItemCode, qty, item.Rate, gross, item.RmaNo, taxableValue, vatamt, "Yes", origitem.ItemId, ""], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, curRow, requestId);
+        }
+        else {
+
+            freeItemsList.push({ IsBarcodeItem: item.IsBarcodeItem, ItemId: origitem.ItemId, FreeItemId: item.ItemId, FreeItemCode: item.ItemCode, FreeItemBarcode: item.Barcode, RmaNoList: [item.RmaNo], IsMandatory: item.IsMandatory, RowNo: curRow, Rate: formatNum(item.Rate), VAT: vatrate });
+
+            Focus8WAPI.setBodyFieldValue("afterSchemeLineAdded", ["Item", "ItemCode", "Quantity", "Rate", "Gross", "RMA", "Taxable Value", "Vat", "SchemeItem", "LinkedItem", "SchemeDocNo"], [item.ItemId, item.ItemCode, qty, item.Rate, gross, item.RmaNo, taxableValue, vatamt, "Yes", origitem.ItemId, ""], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, curRow, requestId);
+
+            ++requestId;
+            Focus8WAPI.setFieldValue("afterLineAdded", ["SchemeDesc"], [item.SchemeDesc], Focus8WAPI.ENUMS.MODULE_TYPE.TRANSACTION, false, requestId);
+        }
+
+        
 
     }
 

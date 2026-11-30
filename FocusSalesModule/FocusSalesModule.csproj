@@ -371,6 +371,7 @@
     </Compile>
     <Compile Include="Helpers\APIManager.cs" />
     <Compile Include="Helpers\AppUtilities.cs" />
+    <Compile Include="Helpers\BarcodeHelper.cs" />
     <Compile Include="Helpers\DocUtilities.cs" />
     <Compile Include="Helpers\ExecuteCreateTable.cs" />
     <Compile Include="Helpers\GeneralUtils.cs" />
@@ -392,6 +393,7 @@
     <Compile Include="Models\HashData.cs" />
     <Compile Include="Models\HashDataFocus.cs" />
     <Compile Include="Models\ItemSet.cs" />
+    <Compile Include="Models\SchemeLine.cs" />
     <Compile Include="Models\ItemSetLine.cs" />
     <Compile Include="Models\MasterDTO.cs" />
     <Compile Include="Models\MemberDTO.cs" />
@@ -405,6 +407,7 @@
     <Compile Include="Models\Product.cs" />
     <Compile Include="Models\RequestDTO.cs" />
     <Compile Include="Models\RmaItem.cs" />
+    <Compile Include="Models\ScaleBarcode.cs" />
     <Compile Include="Models\StockTransfer.cs" />
     <Compile Include="Models\StockTransferItem.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -527,6 +530,7 @@
     <EmbeddedResource Include="SqlScripts\Script004_TemporaryPaymentReserved.sql" />
     <EmbeddedResource Include="SqlScripts\Script005_AddColToAdvancePayment.sql" />
     <EmbeddedResource Include="SqlScripts\Script006_AlterPaymentsViewStatusAdd.sql" />
+    <EmbeddedResource Include="SqlScripts\Script007_CreateStockFunction.sql" />
     <Content Include="Web.config" />
     <Content Include="Web.Debug.config">
       <DependentUpon>Web.config</DependentUpon>
